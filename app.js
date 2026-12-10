@@ -14,7 +14,7 @@ function openMenu(){if(!splash||splash.classList.contains('gone'))return;splash.
 if(seen||reduce){splash.remove();document.body.classList.remove('locked');}else{splash.addEventListener('click',openMenu);setTimeout(openMenu,3600);}
 
 /* ---------- language ---------- */
-var LANGS=D.langs,lang=store('jova-lang'),nav=(navigator.language||'de').slice(0,2);if(LANGS.indexOf(lang)<0)lang=LANGS.indexOf(nav)>-1?nav:'de';
+var LANGS=D.langs,lang=store('jova-lang');if(LANGS.indexOf(lang)<0)lang='de';
 function L(k){return D.ui[k][lang]||D.ui[k].de;}
 function nm(it){return (it.nl&&it.nl[lang])||it.n;}
 var lmenu=$('#lang-menu'),lbtn=$('#lang');
