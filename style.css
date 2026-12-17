@@ -160,6 +160,10 @@ h2,h3,p{margin:0}
 .d-al{margin-top:12px;font-size:.86rem;color:#5A5F7E}
 .d-foot{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:10px;padding:14px 0 calc(22px + env(safe-area-inset-bottom));background:linear-gradient(rgba(246,239,226,0),var(--foam) 14px)}
 .og{margin-top:18px}
+.dish.soldout .dish-img,.dish.soldout h3,.dish.soldout p,.dish.soldout .price{opacity:.45}
+.dish.soldout .heart{display:none}
+.so{font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:#C4321A;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.btn:disabled{opacity:.5}
 .og-t{display:block;font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--coral);margin-bottom:9px}
 summary.og-t{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;margin:0;padding:11px 14px;border-radius:14px;background:rgba(23,26,61,.06)}
 summary.og-t::-webkit-details-marker{display:none}

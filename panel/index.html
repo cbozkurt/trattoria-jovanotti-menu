@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1C2050">
+<title>Jovanotti – Verwaltung</title>
+<link rel="icon" href="../img/icon.svg">
+<style>
+:root{--ink:#1C2050;--navy:#232863;--foam:#F6EFE2;--coral:#E0552F;--line:rgba(28,32,80,.16);--mute:#5A5F7E}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--foam);color:var(--ink)}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--foam);padding:12px 16px}
+.brand{flex:1;display:flex;flex-direction:column;line-height:1.15}
+.brand b{font:italic 600 1.25rem Georgia,serif}
+.brand span{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;opacity:.75}
+.ghost{border:1px solid rgba(246,239,226,.4);background:none;color:var(--foam);border-radius:999px;padding:7px 13px;font-size:.86rem}
+.ghost.dark{border-color:var(--line);color:var(--ink)}
+.note{margin:0;padding:8px 16px;background:#FCE9B8;font-size:.85rem}
+.wrap{max-width:640px;margin:0 auto;padding:14px 14px 110px}
+.card{max-width:440px;margin:26px auto;padding:22px 18px;display:flex;flex-direction:column;gap:10px}
+.card h1{font:italic 600 1.9rem Georgia,serif;margin:0 0 4px}
+.card p{margin:0;color:var(--mute);font-size:.92rem}
+.card ol{margin:0;padding-left:20px;color:var(--mute);font-size:.9rem}
+label{font-size:.84rem;font-weight:600}
+input[type=text],input[type=password],input[type=number],input[type=search],textarea{display:block;width:100%;border:1.5px solid var(--line);border-radius:12px;background:#fff;padding:11px 12px;font-size:16px}
+textarea{min-height:76px;resize:vertical}
+input:focus,textarea:focus{outline:2px solid var(--coral);outline-offset:1px}
+.pri{border:0;border-radius:999px;background:var(--coral);color:#fff;font-weight:700;padding:13px 22px}
+.pri:disabled{opacity:.45}
+.link{border:0;background:none;color:var(--ink);text-decoration:underline;padding:8px 0;font-size:.9rem;align-self:flex-start;display:inline-block}
+.msg{min-height:1.2em;margin:0;color:#B3261E;font-size:.9rem;font-weight:600}
+.chk{display:flex;align-items:center;gap:10px;font-weight:500;font-size:.95rem;padding:7px 0}
+.chk input{width:22px;height:22px;accent-color:var(--coral);flex:none}
+.tabs{display:flex;gap:8px;margin-bottom:12px}
+.tabs button{flex:1;border:1.5px solid var(--line);background:none;border-radius:999px;padding:10px;font-weight:600}
+.tabs button.on{background:var(--ink);color:var(--foam);border-color:var(--ink)}
+.cat{background:#fff;border-radius:16px;margin-top:10px;overflow:hidden;border:1px solid var(--line)}
+.cat summary{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;cursor:pointer;list-style:none}
+.cat summary::-webkit-details-marker{display:none}
+.cat summary b{font:600 1.12rem Georgia,serif}
+.cat summary span{font-size:.8rem;background:rgba(28,32,80,.08);border-radius:999px;padding:2px 10px}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:12px 16px}
+.row.off .rn{opacity:.45;text-decoration:line-through}
+.rn{flex:1;min-width:0}
+.rn small{display:block;color:var(--mute);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp{font-weight:700;white-space:nowrap}
+.bd{display:inline-block;margin-left:6px;font-size:.66rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:1px 7px;background:rgba(28,32,80,.1);vertical-align:middle}
+.bd.r{background:#C4321A;color:#fff}.bd.c{background:var(--coral);color:#fff}.bd.g{background:#2F6A2E;color:#fff}
+.add{width:100%;border:0;border-top:1px dashed var(--line);background:none;padding:13px;font-weight:600;color:var(--coral)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:center;gap:10px;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.st{flex:1;font-size:.86rem;color:var(--mute)}.st.d{color:#B3261E;font-weight:700}
+dialog.ed{border:0;padding:0;width:100%;max-width:560px;height:100%;max-height:100%;margin:0 auto;background:var(--foam);color:var(--ink)}
+dialog.ed::backdrop{background:rgba(8,9,24,.7)}
+dialog.ed form{display:flex;flex-direction:column;height:100%}
+dialog.ed h2{margin:0;padding:16px 16px 12px;font:italic 600 1.5rem Georgia,serif;background:var(--ink);color:var(--foam)}
+.fs{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.f{display:flex;flex-direction:column;gap:5px}
+.sub{background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 14px}
+.sub>summary{padding:12px 0;font-weight:600;cursor:pointer}
+.sub[open]{padding-bottom:12px}
+.sub fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:10px 0 4px;display:flex;flex-direction:column;gap:8px}
+.sub legend{font-weight:700;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--coral);padding:0}
+.hint{margin:0 0 8px;font-size:.84rem;color:var(--mute)}
+.chks{display:flex;flex-wrap:wrap;gap:0 18px}
+.chks.col{flex-direction:column}
+.hl{background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px 14px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+.acts .pri{order:9;margin-left:auto}
+.sec{border:1.5px solid var(--line);background:none;border-radius:999px;padding:11px 16px;font-weight:600}
+.sec.danger{color:#B3261E;border-color:rgba(179,38,30,.4)}
+.item{border-top:1px solid var(--line);padding:8px 0}
+.ir{display:flex;gap:6px;align-items:center}
+.ir input{flex:1;min-width:0}.ir input.pr{flex:0 0 84px;text-align:right}
+.ic{flex:none;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-size:.82rem;font-weight:700;padding:0}
+.ic.del{color:#B3261E}
+.itr{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.lbl{margin:4px 0 -6px;font-size:.84rem;font-weight:600}
+.toast{position:fixed;left:14px;right:14px;bottom:86px;z-index:20;margin:0 auto;max-width:520px;background:var(--ink);color:var(--foam);border-radius:14px;padding:13px 16px;font-size:.92rem;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.toast.err{background:#B3261E}
+.load{text-align:center;padding:60px 0;color:var(--mute)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function(){
+'use strict';
+var CFG={owner:'cbozkurt',repo:'trattoria-jovanotti-menu',branch:'main'};
+var LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+var OL=['it','en','fr','tr'],LN={it:'Italiano',en:'English',fr:'Français',tr:'Türkçe'},ITER=600000;
+var T={
+ title:{de:'Verwaltung',tr:'Yönetim'},login_h:{de:'Anmelden',tr:'Giriş'},pw:{de:'Passwort',tr:'Şifre'},
+ stay:{de:'Auf diesem Gerät angemeldet bleiben',tr:'Bu cihazda oturum açık kalsın'},login:{de:'Anmelden',tr:'Giriş yap'},
+ wrong:{de:'Das Passwort stimmt nicht.',tr:'Şifre yanlış.'},resetup:{de:'Zugang neu einrichten',tr:'Erişimi yeniden kur'},
+ setup_h:{de:'Zugang einrichten',tr:'Erişimi kur'},
+ setup_p:{de:'Einmalig: GitHub-Zugangsschlüssel einfügen und ein Passwort wählen. Danach genügt auf jedem Gerät das Passwort.',tr:'Bir kez: GitHub erişim anahtarını yapıştırın ve bir şifre seçin. Sonra her cihazda sadece şifre yeterli.'},
+ how1:{de:'github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token',tr:'github.com → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token'},
+ how2:{de:'Repository access: Only select repositories → trattoria-jovanotti-menu',tr:'Repository access: Only select repositories → trattoria-jovanotti-menu'},
+ how3:{de:'Permissions → Repository permissions → Contents: Read and write',tr:'Permissions → Repository permissions → Contents: Read and write'},
+ token:{de:'Zugangsschlüssel (Token)',tr:'Erişim anahtarı (token)'},pw_new:{de:'Neues Passwort (mindestens 10 Zeichen)',tr:'Yeni şifre (en az 10 karakter)'},
+ pw_rep:{de:'Passwort wiederholen',tr:'Şifre tekrar'},setup_go:{de:'Einrichten',tr:'Kur'},back:{de:'Zurück',tr:'Geri'},
+ pw_short:{de:'Das Passwort braucht mindestens 10 Zeichen.',tr:'Şifre en az 10 karakter olmalı.'},pw_diff:{de:'Die Passwörter sind verschieden.',tr:'Şifreler aynı değil.'},
+ expired:{de:'Der Zugang ist abgelaufen oder ungültig. Bitte neu einrichten.',tr:'Erişim süresi dolmuş veya geçersiz. Lütfen yeniden kurun.'},
+ no_write:{de:'Der Schlüssel darf in diesem Repository nicht schreiben (Contents: Read and write fehlt).',tr:'Anahtarın bu depoya yazma izni yok (Contents: Read and write eksik).'},
+ net:{de:'Das hat nicht geklappt. Bitte erneut versuchen.',tr:'Olmadı. Lütfen tekrar deneyin.'},
+ dishes:{de:'Gerichte',tr:'Yemekler'},options:{de:'Auswahl-Gruppen',tr:'Seçenek grupları'},search:{de:'Gericht suchen …',tr:'Yemek ara …'},
+ new_dish:{de:'+ Neues Gericht',tr:'+ Yeni yemek'},new_dish_h:{de:'Neues Gericht',tr:'Yeni yemek'},save:{de:'Speichern',tr:'Kaydet'},saving:{de:'Speichert …',tr:'Kaydediliyor …'},
+ saved_all:{de:'Alles gespeichert',tr:'Hepsi kaydedildi'},unsaved:{de:'Nicht gespeichert',tr:'Kaydedilmedi'},discard:{de:'Verwerfen',tr:'Vazgeç'},
+ discard_q:{de:'Alle nicht gespeicherten Änderungen verwerfen?',tr:'Kaydedilmemiş tüm değişiklikler silinsin mi?'},
+ saved_toast:{de:'Gespeichert. In etwa einer Minute für Gäste sichtbar.',tr:'Kaydedildi. Yaklaşık bir dakika içinde misafirler görür.'},
+ logout:{de:'Abmelden',tr:'Çıkış'},view_menu:{de:'Speisekarte ansehen',tr:'Menüyü gör'},
+ name:{de:'Name',tr:'İsim'},price:{de:'Preis (€)',tr:'Fiyat (€)'},desc:{de:'Beschreibung',tr:'Açıklama'},
+ trans:{de:'Übersetzungen',tr:'Çeviriler'},trans_hint:{de:'Leer = der deutsche Text wird angezeigt.',tr:'Boş = Almanca metin gösterilir.'},
+ trans_chk:{de:'Deutsch geändert – bitte die Übersetzungen anpassen oder leeren.',tr:'Almanca değişti – çevirileri de düzeltin veya boşaltın.'},
+ marks:{de:'Kennzeichnung',tr:'İşaretler'},out:{de:'Heute nicht verfügbar',tr:'Bugün yok'},off:{de:'Ausblenden (nicht in der Karte)',tr:'Gizle (menüde görünmez)'},
+ al:{de:'Allergene (z. B. A, C, G)',tr:'Alerjenler (örn. A, C, G)'},nr:{de:'Nummer',tr:'Numara'},dish_opts:{de:'Auswahl-Gruppen für dieses Gericht',tr:'Bu yemeğin seçenek grupları'},
+ apply:{de:'Übernehmen',tr:'Tamam'},cancel:{de:'Abbrechen',tr:'İptal'},del:{de:'Löschen',tr:'Sil'},reset:{de:'Original',tr:'Orijinal'},
+ err_name:{de:'Bitte einen Namen eingeben.',tr:'Lütfen bir isim girin.'},err_price:{de:'Bitte einen gültigen Preis eingeben, z. B. 12,50.',tr:'Lütfen geçerli bir fiyat girin, örn. 12,50.'},
+ err_items:{de:'Mindestens ein Eintrag mit Bezeichnung.',tr:'En az bir seçenek gerekli.'},
+ b_out:{de:'aus',tr:'yok'},b_off:{de:'versteckt',tr:'gizli'},b_new:{de:'neu',tr:'yeni'},b_chg:{de:'geändert',tr:'değişti'},
+ new_group:{de:'+ Neue Gruppe',tr:'+ Yeni grup'},new_group_h:{de:'Neue Gruppe',tr:'Yeni grup'},g_name:{de:'Name der Gruppe',tr:'Grup adı'},g_req:{de:'Auswahl ist Pflicht',tr:'Seçim zorunlu'},
+ g_max:{de:'Höchstens wählbar',tr:'En fazla kaç tane'},g_fold:{de:'Eingeklappt anzeigen',tr:'Kapalı göster'},g_items:{de:'Einträge (Bezeichnung, Aufpreis €)',tr:'Seçenekler (ad, ek fiyat €)'},
+ add_item:{de:'+ Eintrag',tr:'+ Seçenek'},i_name:{de:'Bezeichnung',tr:'Ad'},used:{de:'{n} × verwendet',tr:'{n} yemekte'},del_q:{de:'Wirklich löschen?',tr:'Gerçekten silinsin mi?'},
+ local:{de:'Testmodus: Änderungen bleiben nur in diesem Browser.',tr:'Test modu: değişiklikler sadece bu tarayıcıda kalır.'}
+};
+var ui='de';try{ui=localStorage.getItem('jova-panel-ui')||'de';}catch(e){}
+function t(k,n){var s=(T[k]&&(T[k][ui]||T[k].de))||k;return n==null?s:s.replace('{n}',n);}
+var app=document.getElementById('app'),tok=null,base=null,w=null,savedStr='',ovSha=null,tab='dishes',query='',openCats={},view=function(){};
+var te=new TextEncoder(),td=new TextDecoder(),PROPS={value:1,checked:1,disabled:1,hidden:1};
+
+function h(tag,a){var e=document.createElement(tag),k,i;
+ if(a)for(k in a){var v=a[k];if(k==='text')e.textContent=v;else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);else if(PROPS[k])e[k]=v;else if(v!=null&&v!==false)e.setAttribute(k,v===true?'':v);}
+ for(i=2;i<arguments.length;i++)add(e,arguments[i]);return e;}
+function add(e,c){if(c==null||c===false)return;if(Array.isArray(c))c.forEach(function(x){add(e,x);});else e.appendChild(typeof c==='string'?document.createTextNode(c):c);}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function same(a,b){return JSON.stringify(a)===JSON.stringify(b);}
+function eur(c){return (c/100).toFixed(2).replace('.',',');}
+function cents(s){s=String(s).trim().replace(/[\s€+]/g,'').replace('−','-').replace(',','.');if(!/^-?\d+(\.\d{1,2})?$/.test(s))return null;return Math.round(parseFloat(s)*100);}
+function b64(buf){var s='',u=new Uint8Array(buf),i;for(i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s);}
+function unb64(s){var b=atob(String(s).replace(/\s/g,'')),u=new Uint8Array(b.length),i;for(i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+function msg(el,text){el.textContent=text||'';}
+function toast(text,err){var o=document.querySelector('.toast');if(o)o.remove();var e=h('div',{class:'toast'+(err?' err':''),role:'status',text:text});document.body.appendChild(e);setTimeout(function(){e.remove();},err?8000:4500);}
+
+/* ---------- storage: the menu repository on GitHub (in the test mode on localhost: this browser) ---------- */
+function ApiError(status,message){this.status=status;this.message=message;}
+async function gh(method,path,body){var r=await fetch('https://api.github.com/repos/'+CFG.owner+'/'+CFG.repo+'/'+path,{method:method,cache:'no-store',
+  headers:{'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined});
+ if(r.status===404&&method==='GET')return null;var j=null;try{j=await r.json();}catch(e){}
+ if(!r.ok)throw new ApiError(r.status,(j&&j.message)||('HTTP '+r.status));return j;}
+async function readFile(path){if(LOCAL){var v=localStorage.getItem('jova-test:'+path);return v==null?null:{text:v,sha:'local'};}
+ var r=await gh('GET','contents/'+path+'?ref='+encodeURIComponent(CFG.branch));return r?{text:td.decode(unb64(r.content)),sha:r.sha}:null;}
+async function writeFile(path,text,sha,message){if(LOCAL){localStorage.setItem('jova-test:'+path,text);return 'local';}
+ var b={message:message,content:b64(te.encode(text)),branch:CFG.branch};if(sha)b.sha=sha;var r=await gh('PUT','contents/'+path,b);return r.content.sha;}
+async function keyFile(){if(LOCAL){var v=localStorage.getItem('jova-test:panel/key.json');return v?JSON.parse(v):null;}
+ var r=await fetch('key.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return null;return r.json();}
+
+/* ---------- the access key is stored encrypted with the password (PBKDF2 + AES-GCM) ---------- */
+async function deriveKey(pw,salt,iter){var k=await crypto.subtle.importKey('raw',te.encode(pw),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:iter,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function seal(secret,pw){var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await deriveKey(pw,salt,ITER);
+ var ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key,te.encode(secret));return {v:1,kdf:'PBKDF2-SHA256',it:ITER,salt:b64(salt),iv:b64(iv),ct:b64(ct)};}
+async function unseal(kf,pw){var key=await deriveKey(pw,unb64(kf.salt),kf.it),pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(kf.iv)},key,unb64(kf.ct));return td.decode(pt);}
+function remember(stay){try{sessionStorage.setItem('jova-panel-tok',tok);if(stay)localStorage.setItem('jova-panel-tok',tok);else localStorage.removeItem('jova-panel-tok');}catch(e){}}
+function forget(){try{sessionStorage.removeItem('jova-panel-tok');localStorage.removeItem('jova-panel-tok');}catch(e){}tok=null;}
+
+/* ---------- start, login, setup ---------- */
+function shell(content,full){app.textContent='';
+ app.appendChild(h('header',{class:'top'},h('div',{class:'brand'},h('b',{text:'Jovanotti'}),h('span',{text:t('title')})),
+  h('button',{class:'ghost',type:'button',text:ui==='de'?'TR':'DE',onclick:function(){ui=ui==='de'?'tr':'de';try{localStorage.setItem('jova-panel-ui',ui);}catch(e){}view();}}),
+  full?h('button',{class:'ghost',type:'button',text:t('logout'),onclick:logout}):null));
+ if(LOCAL)app.appendChild(h('p',{class:'note',text:t('local')}));app.appendChild(content);}
+async function boot(){app.textContent='';app.appendChild(h('p',{class:'load',text:'…'}));
+ try{tok=sessionStorage.getItem('jova-panel-tok')||localStorage.getItem('jova-panel-tok');}catch(e){}
+ if(tok){try{await load();return;}catch(e){forget();}}
+ var kf=null;try{kf=await keyFile();}catch(e){}
+ if(kf&&kf.ct)loginView(kf);else setupView(null);}
+async function load(){var r=await fetch('../data.json',{cache:'no-cache'});if(!r.ok)throw new ApiError(0,'data.json');base=await r.json();
+ var f=await readFile('overrides.json'),ov={};ovSha=f?f.sha:null;if(f){try{ov=JSON.parse(f.text)||{};}catch(e){}}
+ w={items:ov.items||{},opts:ov.opts||{}};savedStr=JSON.stringify(w);tab='dishes';query='';mainView();}
+function loginView(kf){view=function(){loginView(kf);};
+ var pw=h('input',{type:'password',autocomplete:'current-password',required:true,id:'pw'}),stay=h('input',{type:'checkbox'}),m=h('p',{class:'msg'}),btn=h('button',{class:'pri',type:'submit',text:t('login')});
+ var form=h('form',{class:'card',onsubmit:async function(ev){ev.preventDefault();btn.disabled=true;msg(m,'');
+   try{tok=await unseal(kf,pw.value);}catch(e){tok=null;msg(m,t('wrong'));btn.disabled=false;return;}
+   try{await load();remember(stay.checked);}catch(e){tok=null;msg(m,e.status===401||e.status===403?t('expired'):t('net'));btn.disabled=false;}}},
+  h('h1',{text:t('login_h')}),h('input',{type:'text',name:'username',autocomplete:'username',value:'jovanotti',hidden:true}),
+  h('label',{for:'pw',text:t('pw')}),pw,h('label',{class:'chk'},stay,t('stay')),btn,m,
+  h('button',{type:'button',class:'link',text:t('resetup'),onclick:function(){setupView(kf);}}));
+ shell(form);pw.focus();}
+function setupView(kf){view=function(){setupView(kf);};
+ var tk=h('input',{type:'password',autocomplete:'off',required:true,id:'tk'}),p1=h('input',{type:'password',autocomplete:'new-password',required:true,id:'p1'}),
+  p2=h('input',{type:'password',autocomplete:'new-password',required:true,id:'p2'}),stay=h('input',{type:'checkbox'}),m=h('p',{class:'msg'}),btn=h('button',{class:'pri',type:'submit',text:t('setup_go')});
+ var form=h('form',{class:'card',onsubmit:async function(ev){ev.preventDefault();msg(m,'');
+   if(p1.value.length<10){msg(m,t('pw_short'));return;}if(p1.value!==p2.value){msg(m,t('pw_diff'));return;}
+   btn.disabled=true;tok=tk.value.trim();
+   try{var sealed=await seal(tok,p1.value),old=await readFile('panel/key.json');await writeFile('panel/key.json',JSON.stringify(sealed),old?old.sha:null,'Panel: Zugang eingerichtet');await load();remember(stay.checked);}
+   catch(e){tok=null;msg(m,(e.status===401?t('expired'):e.status===403||e.status===404?t('no_write'):t('net'))+(e.status?' ['+e.status+' '+e.message+']':''));btn.disabled=false;}}},
+  h('h1',{text:t('setup_h')}),h('p',{text:t('setup_p')}),h('ol',null,h('li',{text:t('how1')}),h('li',{text:t('how2')}),h('li',{text:t('how3')})),
+  h('input',{type:'text',name:'username',autocomplete:'username',value:'jovanotti',hidden:true}),
+  h('label',{for:'tk',text:t('token')}),tk,h('label',{for:'p1',text:t('pw_new')}),p1,h('label',{for:'p2',text:t('pw_rep')}),p2,h('label',{class:'chk'},stay,t('stay')),btn,m,
+  kf?h('button',{type:'button',class:'link',text:t('back'),onclick:function(){loginView(kf);}}):null);
+ shell(form);}
+function logout(){if(w&&dirty()&&!confirm(t('discard_q')))return;forget();w=null;boot();}
+
+/* ---------- data: the original menu (data.json) plus the changes (overrides.json) ---------- */
+function dirty(){return JSON.stringify(w)!==savedStr;}
+function grp(g){if(Object.prototype.hasOwnProperty.call(w.opts,g))return w.opts[g];return base.opts[g]||null;}
+function groups(){var a=Object.keys(base.opts);Object.keys(w.opts).forEach(function(g){if(a.indexOf(g)<0)a.push(g);});return a.filter(function(g){return !!grp(g);});}
+function allIds(){var a=Object.keys(base.items);Object.keys(w.items).forEach(function(id){if(!base.items[id]&&w.items[id]&&w.items[id].new)a.push(id);});return a;}
+function eff(id){var b=base.items[id]||{},o=w.items[id]||{},r={};
+ ['n','nl','d','p','tags','al','nr','o','cat'].forEach(function(k){r[k]=clone(o[k]!==undefined?o[k]:(b[k]!==undefined?b[k]:null));});
+ r.n=r.n||'';r.nl=r.nl||{};r.d=r.d||{};r.p=r.p||0;r.tags=r.tags||[];r.al=r.al||'';r.nr=r.nr||'';r.o=(r.o||[]).filter(function(g){return !!grp(g);});
+ r.off=!!o.off;r.out=!!o.out;r.isNew=!base.items[id];r.changed=!!w.items[id];return r;}
+function normD(x){var r={de:(x&&x.de)||''};OL.forEach(function(l){if(x&&x[l])r[l]=x[l];});return r;}
+function normL(x){var r={};OL.forEach(function(l){if(x&&x[l])r[l]=x[l];});return r;}
+function sorted(a){return (a||[]).slice().sort();}
+function refresh(){var y=window.scrollY;mainView();window.scrollTo(0,y);}
+
+/* ---------- main view ---------- */
+function mainView(){view=mainView;var main=h('main'),d=dirty();
+ function tabBtn(k,label){return h('button',{type:'button',class:tab===k?'on':'',text:label,onclick:function(){tab=k;mainView();window.scrollTo(0,0);}});}
+ if(tab==='dishes')drawDishes(main);else drawGroups(main);
+ shell(h('div',{class:'wrap'},h('nav',{class:'tabs'},tabBtn('dishes',t('dishes')),tabBtn('options',t('options'))),main,
+  h('p',null,h('a',{class:'link',href:'../',target:'_blank',rel:'noopener',text:t('view_menu')}))),true);
+ app.appendChild(h('footer',{class:'bar'},h('span',{class:d?'st d':'st',text:d?t('unsaved'):t('saved_all')}),
+  d?h('button',{class:'ghost dark',type:'button',text:t('discard'),onclick:function(){if(confirm(t('discard_q'))){w=JSON.parse(savedStr);refresh();}}}):null,
+  h('button',{class:'pri',type:'button',id:'save',text:t('save'),disabled:!d,onclick:save})));}
+function badge(cls,text){return h('span',{class:'bd '+cls,text:text});}
+function drawDishes(main){var box=h('div'),s=h('input',{type:'search',placeholder:t('search'),value:query,'aria-label':t('search'),oninput:function(){query=s.value;fill();}});
+ function fill(){box.textContent='';var q=query.trim().toLowerCase();
+  Object.keys(base.cats).forEach(function(cat){var list=allIds().filter(function(id){var e=eff(id);return e.cat===cat&&(!q||(e.nr+' '+e.n+' '+(e.d.de||'')).toLowerCase().indexOf(q)>-1);});
+   if(q&&!list.length)return;
+   var det=h('details',{class:'cat'},h('summary',null,h('b',{text:base.cats[cat].de}),h('span',{text:String(list.length)})));det.open=!!q||!!openCats[cat];
+   det.addEventListener('toggle',function(){if(!query.trim())openCats[cat]=det.open;});
+   list.forEach(function(id){var e=eff(id);det.appendChild(h('button',{class:'row'+(e.off?' off':''),type:'button',onclick:function(){editDish(id,cat);}},
+     h('span',{class:'rn'},(e.nr?e.nr+' · ':'')+e.n,e.out?badge('r',t('b_out')):null,e.off?badge('',t('b_off')):null,e.isNew?badge('g',t('b_new')):e.changed&&!e.out&&!e.off?badge('c',t('b_chg')):null,
+      e.tags.indexOf('scharf')>-1?badge('',base.tags.scharf[ui]||base.tags.scharf.de):null,e.d.de?h('small',{text:e.d.de}):null),
+     h('span',{class:'rp',text:eur(e.p)+' €'})));});
+   det.appendChild(h('button',{class:'add',type:'button',text:t('new_dish'),onclick:function(){editDish(null,cat);}}));box.appendChild(det);});}
+ fill();main.appendChild(s);main.appendChild(box);}
+function drawGroups(main){var box=h('div',{class:'cat'}),ids=allIds();
+ groups().forEach(function(g){var G=grp(g),n=ids.filter(function(id){var e=eff(id);return !e.off&&e.o.indexOf(g)>-1;}).length;
+  box.appendChild(h('button',{class:'row',type:'button',onclick:function(){editGroup(g);}},
+   h('span',{class:'rn'},G.n.de,!base.opts[g]?badge('g',t('b_new')):Object.prototype.hasOwnProperty.call(w.opts,g)?badge('c',t('b_chg')):null,
+    h('small',{text:G.items.slice(0,4).map(function(x){return x.n.de;}).join(', ')+(G.items.length>4?' …':'')})),
+   h('span',{class:'bd',text:t('used',n)})));});
+ box.appendChild(h('button',{class:'add',type:'button',text:t('new_group'),onclick:function(){editGroup(null);}}));main.appendChild(box);}
+
+/* ---------- editors ---------- */
+function sheet(title,body,actions){var d=h('dialog',{class:'ed'},h('form',{method:'dialog',novalidate:true,onsubmit:function(ev){ev.preventDefault();}},h('h2',{text:title}),body,h('div',{class:'acts'},actions)));
+ document.body.appendChild(d);d.addEventListener('close',function(){d.remove();});d.showModal();return d;}
+function inp(v,a){a=a||{};a.type=a.type||'text';a.value=v;return h('input',a);}
+function area(v){var e=h('textarea');e.value=v;return e;}
+function field(label,input){return h('label',{class:'f'},h('span',{text:label}),input);}
+function toggle(label,on){var i=h('input',{type:'checkbox',checked:!!on});return {i:i,el:h('label',{class:'chk'},i,label)};}
+function btn(cls,label,fn){return h('button',{type:'button',class:cls,text:label,onclick:fn});}
+
+function editDish(id,cat){var e=id?eff(id):{n:'',nl:{},d:{de:''},p:0,tags:[],al:'',nr:'',o:[],off:false,out:false,isNew:true,changed:false,cat:cat},b=id?base.items[id]:null;
+ var n=inp(e.n),p=inp(id?eur(e.p):'',{inputmode:'decimal',placeholder:'12,50'}),de=area(e.d.de||''),al=inp(e.al),nr=inp(e.nr),m=h('p',{class:'msg'}),tn={},tds={},tags={},gs={};
+ var hint=h('p',{class:'hint',text:t('trans_hint')}),tr=h('details',{class:'sub'},h('summary',{text:t('trans')}),hint);
+ OL.forEach(function(l){tn[l]=inp(e.nl[l]||'');tds[l]=area(e.d[l]||'');tr.appendChild(h('fieldset',null,h('legend',{text:LN[l]}),field(t('name'),tn[l]),field(t('desc'),tds[l])));});
+ function stale(){if(!id)return;tr.open=true;hint.textContent=t('trans_chk')+' '+t('trans_hint');}
+ n.addEventListener('change',stale);de.addEventListener('change',stale);
+ var tagBox=h('div',{class:'chks hl'});Object.keys(base.tags).forEach(function(k){tags[k]=toggle(base.tags[k][ui]||base.tags[k].de,e.tags.indexOf(k)>-1);tagBox.appendChild(tags[k].el);});
+ var out=toggle(t('out'),e.out),off=toggle(t('off'),e.off),gbox=h('div',{class:'chks col'});
+ groups().forEach(function(g){var G=grp(g);gs[g]=toggle(G.n.de+' – '+G.items.slice(0,3).map(function(x){return x.n.de;}).join(', ')+(G.items.length>3?' …':''),e.o.indexOf(g)>-1);gbox.appendChild(gs[g].el);});
+ var gd=h('details',{class:'sub'},h('summary',{text:t('dish_opts')+(e.o.length?' ('+e.o.length+')':'')}),gbox);
+ var body=h('div',{class:'fs'},field(t('name'),n),field(t('price'),p),field(t('desc'),de),h('div',{class:'chks col hl'},out.el,off.el),h('p',{class:'lbl',text:t('marks')}),tagBox,tr,gd,field(t('al'),al),field(t('nr'),nr),m);
+ var dlg=sheet(id?e.n:t('new_dish_h'),body,[
+  btn('pri',t('apply'),function(){var name=n.value.trim(),pc=cents(p.value);if(!name){msg(m,t('err_name'));n.focus();return;}if(pc==null||pc<0){msg(m,t('err_price'));p.focus();return;}
+   var nl={},d={de:de.value.trim()};OL.forEach(function(l){var a=tn[l].value.trim(),x=tds[l].value.trim();if(a)nl[l]=a;if(x)d[l]=x;});
+   var tg=Object.keys(tags).filter(function(k){return tags[k].i.checked;}),
+    o=e.o.filter(function(g){return gs[g]&&gs[g].i.checked;}).concat(Object.keys(gs).filter(function(g){return gs[g].i.checked&&e.o.indexOf(g)<0;})),ov={},A=al.value.trim(),N=nr.value.trim();
+   if(!b)ov={new:true,cat:e.cat,n:name,nl:nl,d:d,p:pc,tags:tg,al:A,nr:N,o:o};
+   else{if(name!==b.n)ov.n=name;if(!same(nl,normL(b.nl)))ov.nl=nl;if(!same(d,normD(b.d)))ov.d=d;if(pc!==b.p)ov.p=pc;if(!same(sorted(tg),sorted(b.tags)))ov.tags=tg;
+    if(A!==(b.al||''))ov.al=A;if(N!==(b.nr||''))ov.nr=N;if(!same(o,b.o||[]))ov.o=o;}
+   if(out.i.checked)ov.out=true;if(off.i.checked)ov.off=true;
+   var key=id||e.cat+'--x'+Date.now().toString(36);if(Object.keys(ov).length)w.items[key]=ov;else delete w.items[key];dlg.close();refresh();}),
+  btn('sec',t('cancel'),function(){dlg.close();}),
+  id&&e.isNew?btn('sec danger',t('del'),function(){if(confirm(t('del_q'))){delete w.items[id];dlg.close();refresh();}}):null,
+  id&&!e.isNew&&e.changed?btn('sec',t('reset'),function(){delete w.items[id];dlg.close();refresh();}):null]);}
+
+function editGroup(g){var G=g?clone(grp(g)):{n:{de:''},min:0,max:1,items:[]},n=inp(G.n.de||''),tn={},rows=[],m=h('p',{class:'msg'});
+ var req=toggle(t('g_req'),G.min>0),fold=toggle(t('g_fold'),!!G.fold),mx=inp(String(G.max||1),{type:'number',min:'1',max:'40',inputmode:'numeric'});
+ var tr=h('details',{class:'sub'},h('summary',{text:t('trans')}),h('p',{class:'hint',text:t('trans_hint')}));OL.forEach(function(l){tn[l]=inp(G.n[l]||'');tr.appendChild(field(LN[l],tn[l]));});
+ var list=h('div');
+ function addRow(it,isDef){var r={n:inp(it.n.de||'',{placeholder:t('i_name'),'aria-label':t('i_name')}),p:inp(it.p?eur(it.p):'',{placeholder:'0,00',class:'pr','aria-label':'€'}),t:{},def:isDef},box=h('div',{class:'itr',hidden:true});
+  OL.forEach(function(l){r.t[l]=inp(it.n[l]||'',{placeholder:LN[l],'aria-label':LN[l]});box.appendChild(r.t[l]);});
+  r.el=h('div',{class:'item'},h('div',{class:'ir'},r.n,r.p,h('button',{type:'button',class:'ic',text:'Aa','aria-label':t('trans'),title:t('trans'),onclick:function(){box.hidden=!box.hidden;}}),
+   h('button',{type:'button',class:'ic del',text:'✕','aria-label':t('del'),title:t('del'),onclick:function(){rows.splice(rows.indexOf(r),1);r.el.remove();}})),box);
+  rows.push(r);list.appendChild(r.el);return r;}
+ G.items.forEach(function(it,i){addRow(it,G.def===i);});
+ var body=h('div',{class:'fs'},field(t('g_name'),n),tr,h('div',{class:'chks col hl'},req.el,fold.el),field(t('g_max'),mx),h('p',{class:'lbl',text:t('g_items')}),list,
+  btn('add',t('add_item'),function(){addRow({n:{de:''},p:0},false).n.focus();}),m);
+ var dlg=sheet(g?G.n.de:t('new_group_h'),body,[
+  btn('pri',t('apply'),function(){var name=n.value.trim(),items=[],def=-1,bad=false;if(!name){msg(m,t('err_name'));n.focus();return;}
+   rows.forEach(function(r){var nm=r.n.value.trim(),pc=r.p.value.trim()===''?0:cents(r.p.value);if(!nm)return;if(pc==null){bad=true;r.p.focus();return;}
+    var it={n:{de:nm},p:pc};OL.forEach(function(l){var v=r.t[l].value.trim();if(v)it.n[l]=v;});if(r.def)def=items.length;items.push(it);});
+   if(bad){msg(m,t('err_price'));return;}if(!items.length){msg(m,t('err_items'));return;}
+   var max=Math.max(1,Math.min(items.length,parseInt(mx.value,10)||1)),min=req.i.checked?Math.max(1,Math.min(G.min||1,max)):0,ng={n:{de:name},min:min,max:max,items:items};
+   OL.forEach(function(l){var v=tn[l].value.trim();if(v)ng.n[l]=v;});if(def>-1)ng.def=def;if(fold.i.checked)ng.fold=true;
+   var key=g||'x'+Date.now().toString(36);if(base.opts[key]&&same(ng,base.opts[key]))delete w.opts[key];else w.opts[key]=ng;dlg.close();refresh();}),
+  btn('sec',t('cancel'),function(){dlg.close();}),
+  g?btn('sec danger',t('del'),function(){if(!confirm(t('del_q')))return;if(base.opts[g])w.opts[g]=null;else delete w.opts[g];dlg.close();refresh();}):null,
+  g&&base.opts[g]&&Object.prototype.hasOwnProperty.call(w.opts,g)?btn('sec',t('reset'),function(){delete w.opts[g];dlg.close();refresh();}):null]);}
+
+/* ---------- save ---------- */
+async function save(){var b=document.getElementById('save');if(b){b.disabled=true;b.textContent=t('saving');}
+ var snap=JSON.stringify(w),text=JSON.stringify({v:1,t:new Date().toISOString(),items:w.items,opts:w.opts}),note='Panel: Speisekarte aktualisiert';
+ try{try{ovSha=await writeFile('overrides.json',text,ovSha,note);}
+  catch(e){if(e.status!==409&&e.status!==422)throw e;var cur=await readFile('overrides.json');ovSha=await writeFile('overrides.json',text,cur?cur.sha:null,note);}
+  savedStr=snap;refresh();toast(t('saved_toast'));}
+ catch(e){refresh();toast((e.status===401||e.status===403||e.status===404?t('expired'):t('net'))+(e.status?' ['+e.status+' '+e.message+']':''),true);}}
+window.addEventListener('beforeunload',function(ev){if(w&&dirty()){ev.preventDefault();ev.returnValue='';}});
+boot();
+})();
+</script>
+</body>
+</html>
