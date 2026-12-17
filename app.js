@@ -142,24 +142,46 @@ document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&!sbox.hid
 
 /* ---------- changes made in the panel (overrides.json): prices, texts, marks, sold out, hidden, new dishes, option groups ---------- */
 function setTx(e,de,m){e.setAttribute('data-de',de);LANGS.forEach(function(l){if(l==='de')return;if(m&&m[l])e.setAttribute('data-'+l,m[l]);else e.removeAttribute('data-'+l);});}
-function paint(id){var it=I[id],d=$('.dish[data-id="'+id+'"]');if(!d)return;var body=$('.dish-body',d),p=$('p',body),meta=$('.dish-meta',d),tg=$('.tags',d),nr=$('.nr',d),so=$('.so',d);
+function paint(id){var it=I[id],d=$('.dish[data-id="'+id+'"]');if(!d)return;var body=$('.dish-body',d),p=$('p',body),meta=$('.dish-meta',d),tg=$('.tags',d),nr=$('.nr',d),so=$('.so',d),di=$('.dish-img',d),im=$('img',di);
+ if(im.getAttribute('src')!==it.img)im.src=it.img;d.classList.toggle('photo',!!it.photo);
+ if(it.photo&&di.hasAttribute('data-spin')){if(near)near.unobserve(di);track(spins,di,false);di.removeAttribute('data-spin');di.classList.remove('vis');im.style.transform='';}
  setTx($('h3',d),it.n,it.nl);
  if(it.d.de){if(!p){p=el('p');body.insertBefore(p,meta);}setTx(p,it.d.de,it.d);}else if(p)p.remove();
  $('.price',d).textContent=eur(it.p).replace(' ',' ');
  d.setAttribute('data-tags',it.tags.join(' '));tg.textContent='';it.tags.forEach(function(t){var src=$('.chip[data-tag="'+t+'"] i');if(!src)return;var i=el('i','tag t-'+t);i.title=D.tags[t].de;i.innerHTML=src.innerHTML;tg.appendChild(i);});
  if(it.nr){if(!nr){nr=el('span','nr');meta.appendChild(nr);}nr.textContent='Nr. '+it.nr;}else if(nr)nr.remove();
  d.classList.toggle('soldout',!!it.out);if(it.out&&!so){so=el('span','so');setTx(so,D.ui.out.de,D.ui.out);meta.appendChild(so);}if(!it.out&&so)so.remove();}
-function applyOv(ov){if(!ov||typeof ov!=='object')return;var g=ov.opts||{},its=ov.items||{};
+var isLocal=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+function okImg(x){return typeof x==='string'&&(/^img\/[\w\/.-]+$/.test(x)||(isLocal&&/^data:image\//.test(x)));}
+function applyOv(ov){if(!ov||typeof ov!=='object')return;var g=ov.opts||{},its=ov.items||{},cs=ov.cats||{},od=ov.order||{},secs=$$('.sec'),main=secs[0].parentNode,cbar=$('.cats-in');
  Object.keys(g).forEach(function(k){var G=g[k];if(G&&G.n&&Array.isArray(G.items)&&G.items.length){G.min=+G.min||0;G.max=Math.max(1,+G.max||1);G.items.forEach(function(x){x.p=+x.p||0;x.n=x.n||{de:''};});if(!(G.def>=0&&G.def<G.items.length))delete G.def;O[k]=G;}else delete O[k];});
+ /* categories: new ones, other names */
+ Object.keys(cs).forEach(function(c){var o=cs[c],sec=document.getElementById(c),b=$('.bub[data-cat="'+c+'"]');if(!o||!o.n||!o.n.de)return;
+  if(!D.cats[c]){if(!o.new||sec||!/^k[a-z0-9]+$/.test(c))return;
+   sec=el('section','sec');sec.id=c;var gh=el('div','sec-ghost'),gs=el('span');gh.setAttribute('aria-hidden','true');gs.setAttribute('data-par','1');gh.appendChild(gs);sec.appendChild(gh);sec.appendChild(el('h2'));sec.appendChild(el('div','dishes'));
+   main.insertBefore(sec,secs[secs.length-1].nextSibling);secs.push(sec);
+   b=el('a','bub');b.href='#'+c;b.setAttribute('data-cat',c);var bi=el('span','bub-img'),im=el('img');im.src='img/plate.svg';im.alt='';im.width=64;im.height=64;bi.appendChild(im);b.appendChild(bi);b.appendChild(el('span'));cbar.appendChild(b);
+   if(bubs)bubs.push(b);if(spy)spy.observe(sec);if(near)near.observe(sec);}
+  if(!sec||!b)return;D.cats[c]=o.n;setTx($('h2',sec),o.n.de,o.n);$('.sec-ghost span',sec).textContent=o.n.de.toUpperCase();setTx(b.lastElementChild,o.n.de,o.n);});
+ /* dishes */
  Object.keys(its).forEach(function(id){var o=its[id],it=I[id],card=$('.dish[data-id="'+id+'"]');if(!o)return;
-  if(!it){if(!o.new||o.off||!D.cats[o.cat])return;var sec=document.getElementById(o.cat),first=sec&&$('.dish',sec);if(!first)return;
-   it=I[id]={n:'',nl:{},d:{de:''},p:0,img:I[first.getAttribute('data-id')].img,tags:[],cat:o.cat,warm:false,photo:false,al:'',nr:''};
-   card=first.cloneNode(true);card.setAttribute('data-id',id);card.className='dish in';var di=$('.dish-img',card);di.removeAttribute('data-spin');di.className='dish-img';$('img',di).style.transform='';
-   $('.heart',card).setAttribute('aria-pressed','false');$('.dishes',sec).appendChild(card);bind(card);}
+  if(!it){if(!o.new||o.off||!D.cats[o.cat])return;var sec=document.getElementById(o.cat),first=sec&&$('.dish',sec),tpl=first||$('.dish');if(!sec||!tpl)return;
+   it=I[id]={n:'',nl:{},d:{de:''},p:0,img:first?I[first.getAttribute('data-id')].img:'img/plate.svg',tags:[],cat:o.cat,warm:false,photo:false,al:'',nr:''};
+   card=tpl.cloneNode(true);card.setAttribute('data-id',id);card.className='dish in';var di=$('.dish-img',card);di.removeAttribute('data-spin');di.className='dish-img';$('img',di).style.transform='';
+   $('.heart',card).setAttribute('aria-pressed','false');$('.dishes',sec).appendChild(card);bind(card);
+   var cb=$('.bub[data-cat="'+o.cat+'"] img');if(!first&&cb&&okImg(o.img))cb.src=o.img;}
   if(o.off){delete I[id];if(card)card.remove();return;}
   ['n','nl','d','p','tags','al','nr','o'].forEach(function(f){if(o[f]!==undefined&&o[f]!==null)it[f]=o[f];});
+  if(okImg(o.img)){it.img=o.img;it.photo=!!o.photo;}
   it.out=!!o.out;it.p=+it.p||0;it.n=String(it.n||'');it.nl=it.nl||{};it.d=it.d||{};it.d.de=it.d.de||'';it.tags=(it.tags||[]).filter(function(t){return !!D.tags[t];});it.al=String(it.al||'');it.nr=String(it.nr||'');
   paint(id);});
+ /* order of categories and of the dishes inside a category */
+ if(Array.isArray(ov.catOrder)&&ov.catOrder.length){var all=$$('.sec'),anchor=all[all.length-1].nextSibling,ord=[];
+  ov.catOrder.forEach(function(c){var x=document.getElementById(c);if(x&&all.indexOf(x)>-1&&ord.indexOf(x)<0)ord.push(x);});all.forEach(function(x){if(ord.indexOf(x)<0)ord.push(x);});
+  ord.forEach(function(x){main.insertBefore(x,anchor);var b=$('.bub[data-cat="'+x.id+'"]');if(b)cbar.appendChild(b);});}
+ Object.keys(od).forEach(function(c){var sec=document.getElementById(c),box=sec&&$('.dishes',sec);if(!box||!Array.isArray(od[c]))return;var cards=$$('.dish',box),ord=[];
+  od[c].forEach(function(id){var x=cards.filter(function(d){return d.getAttribute('data-id')===id;})[0];if(x&&ord.indexOf(x)<0)ord.push(x);});cards.forEach(function(d){if(ord.indexOf(d)<0)ord.push(d);});
+  ord.forEach(function(d){box.appendChild(d);});});
  Object.keys(I).forEach(function(id){if(I[id].o)I[id].o=I[id].o.filter(function(x){return !!O[x];});});
  Object.keys(favs).forEach(function(k){if(!I[baseId(k)])delete favs[k];});
  applyFilter();applyLang();}
