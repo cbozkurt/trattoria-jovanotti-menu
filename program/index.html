@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mutfak ve vardiya denemesi</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1C2050">
+<link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<style>
+#phone{position:fixed;pointer-events:none;z-index:60;top:12px;right:12px;width:min(340px,calc(100vw - 24px));background:#fff;color:var(--ink);border-radius:18px;padding:12px 16px;box-shadow:0 10px 34px rgba(20,22,58,.4);display:grid}
+#demobar p{flex:1 1 260px;font-size:.92rem}
+</style>
+</head>
+<body>
+<div class="demo" id="demobar"><div class="seg"><button data-who="kitchen">Mutfak tableti</button><button data-who="owner">Patron</button><button data-who="u1">Personel (Elif)</button></div><p>Deneme sürümü. İsimler, stoklar ve fiyatlar örnektir.</p><button class="b sm" id="demoreset">Baştan başlat</button></div>
+<div id="app"></div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="phone" hidden></div>
+<script>MENU_URL = '../panel/';</script>
+<script src="core.js"></script>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
