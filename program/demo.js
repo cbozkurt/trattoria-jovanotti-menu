@@ -1,7 +1,7 @@
 /* Tarayıcıda çalışan deneme sürümü: aynı mantık, örnek veri, sunucu yok. */
 (() => {
 'use strict';
-const C = globalThis.Core, KEY = 'jv-demo-2', D = C.DAY;
+const C = globalThis.Core, KEY = 'jv-demo-4', D = C.DAY;
 let db, who = 'owner';
 const copy = x => JSON.parse(JSON.stringify(x));
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* bu sekmeyle sınırlı kalır */ } };
@@ -18,7 +18,7 @@ const store = {
 function seed() {
   let s = 42; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, now = Date.now(), t0 = new Date(); t0.setHours(0, 0, 0, 0);
   db = {}; const put = (c, o, k = 0) => store.t(c).push([o, k]);
-  const person = (id, name, kind, roles = [], maxHours = 40, maxDays = 5) => put('user', { id, name, kind, roles, maxHours, maxDays, active: true, lang: 'tr', seen: kind === 'owner' ? now - 3 * 36e5 : 0 });
+  const person = (id, name, kind, roles = [], maxHours = 40, maxDays = 5) => put('user', { wage: kind === 'staff' ? (roles.includes('Mutfak') ? 18 : 16.5) : 0, id, name, kind, roles, maxHours, maxDays, active: true, lang: 'tr', seen: kind === 'owner' ? now - 3 * 36e5 : 0 });
   person('owner', 'Patron', 'owner'); person('kitchen', 'Mutfak tableti', 'kitchen');
   person('u1', 'Elif', 'staff', ['Salon'], 30); person('u2', 'Marco', 'staff', ['Mutfak', 'Pizza']); person('u3', 'Deniz', 'staff', ['Mutfak']); person('u4', 'Anna', 'staff', ['Salon', 'Mutfak'], 20, 4); person('u5', 'Kerem', 'staff', ['Mutfak']); person('u6', 'Lena', 'staff', ['Salon'], 25); person('u7', 'Yusuf', 'staff', ['Mutfak'], 30); person('u8', 'Paolo', 'staff', ['Mutfak', 'Pizza']); person('u9', 'Sofia', 'staff', ['Salon'], 30);
   /* ad: stok, uyarı sınırı, birim fiyat, günlük kullanım */
@@ -26,12 +26,22 @@ function seed() {
   for (const p of C.seedProducts()) {
     const x = X[p.name]; if (x) { Object.assign(p, { qty: x[0], min: x[1], price: x[2], supplier: ['Örnek Toptancı', 'Örnek Manav', 'Örnek Kasap'][/Domates|Mantar|Roka|Soğan/.test(p.name) ? 1 : /Dana|Tavuk|Jambon|Salam/.test(p.name) ? 2 : 0], status: x[0] <= 0 ? 'out' : x[0] <= x[1] ? 'low' : 'ok' }); }
     put('product', p); if (!x) continue;
-    for (let d = 60; d >= 1; d--) { const at = +t0 - d * D + 19 * 36e5, w = new Date(at).getDay(); if (w === 1) continue; const q = Math.round(x[3] * (w === 0 || w > 4 ? 1.35 : 0.8) * (0.75 + rnd() * 0.5) * 10) / 10; if (q) put('move', { id: C.uid(), productId: p.id, type: 'use', delta: -q, at, by: 'Mutfak tableti' }, at); if (rnd() < 0.02) { const z = Math.max(0.1, Math.round(q * 3) / 10); put('move', { id: C.uid(), productId: p.id, type: 'waste', delta: -z, at: at + 6e5, by: 'Mutfak tableti' }, at + 6e5); } if (d % 4 === 0) put('move', { id: C.uid(), productId: p.id, type: 'in', delta: Math.round(x[3] * 4), at: at - 36e6, by: 'Mutfak tableti' }, at - 36e6); }
+    for (let d = 60; d >= 1; d--) { const at = +t0 - d * D + 19 * 36e5, w = new Date(at).getDay(); if (w === 1) continue; const q = Math.round(x[3] * (w === 0 || w > 4 ? 1.35 : 0.8) * (0.75 + rnd() * 0.5) * 10) / 10; if (q) put('move', { id: C.uid(), productId: p.id, type: 'use', delta: -q, at, by: 'Mutfak tableti' }, at); if (rnd() < 0.02) { const z = Math.max(0.1, Math.round(q * 3) / 10); put('move', { id: C.uid(), productId: p.id, type: 'waste', delta: -z, at: at + 6e5, by: 'Mutfak tableti' }, at + 6e5); } if (d % 4 === 0) put('move', { id: C.uid(), productId: p.id, type: 'in', cost: Math.round(Math.round(x[3] * 4) * x[2] * 100) / 100, delta: Math.round(x[3] * 4), at: at - 36e6, by: 'Mutfak tableti' }, at - 36e6); }
     if (p.status !== 'ok') { const at = now - (p.status === 'out' ? 50 : 190) * 6e4, a = { id: C.uid(), productId: p.id, name: p.name, de: p.de, status: p.status, note: '', at, by: 'Mutfak tableti', state: 'open' }; p.alertId = a.id; put('alert', a, at); const o = p.status === 'out'; put('notif', { id: C.uid(), at, aud: ['owner'], tr: [(o ? 'Bitti: ' : 'Az kaldı: ') + p.name, 'Mutfaktan bildirildi'], de: [(o ? 'Aus: ' : 'Wird knapp: ') + p.de, 'Meldung aus der Küche'] }, at); }
   }
   for (const t of C.seedTpls()) put('tpl', t);
+  const pr = n => db.product.find(x => x[0].name === n)[0], line = (n, qty) => { const p = pr(n); return { productId: p.id, name: p.name, de: p.de, unit: p.unit, qty, price: p.price }; };
+  ['Örnek Toptancı', 'Örnek Manav', 'Örnek Kasap'].forEach((name, i) => put('supplier', { id: 'sup' + i, name, phone: '', email: '', note: ['Salı ve cuma teslim', 'Her sabah teslim', 'Pazartesi hariç her gün'][i] }));
+  const o1 = now - 6 * D, o2 = now - 20 * 36e5, l1 = [line('Dana kıyma', 12), line('Tavuk göğsü', 10)];
+  put('order', { id: 'o1', no: 1, at: o1, by: 'Patron', supplier: 'Örnek Kasap', lines: l1, got: l1, note: '', state: 'received', sentAt: o1, receivedAt: o1 + D }, o1);
+  put('order', { id: 'o2', no: 2, at: o2, by: 'Patron', supplier: 'Örnek Toptancı', lines: [line('Mozzarella', 15), line('Pizza unu', 50), line('Pizza sosu', 20)], note: '', state: 'sent', sentAt: o2 }, o2);
+  const td = C.localDate();
+  for (let i = 62; i >= 2; i--) { const d = C.addDays(td, -i), w = C.weekday(d); if (!w) continue; const v = [0, 1250, 1380, 1520, 2150, 2480, 2260][w] * (0.85 + rnd() * 0.3), cash = Math.round(v * 0.38); put('sale', { id: d, cash, card: Math.round(v) - cash, note: '', by: 'Patron' }, C.dayNo(d)); }
+  for (const [i, cat, amount] of [[58, 'Kira', 2400], [27, 'Kira', 2400], [40, 'Enerji', 780], [12, 'Enerji', 810], [9, 'Tamir', 190]]) { const date = C.addDays(td, -i); put('expense', { id: C.uid(), date, cat, amount, note: '', by: 'Patron' }, C.dayNo(date)); }
   const m = C.monday(C.localDate()), b = (userId, o) => put('busy', { id: C.uid(), userId, date: null, weekday: null, from: null, to: null, note: '', ...o });
   b('u1', { weekday: 2, note: 'okul' }); b('u4', { weekday: 1, from: '08:00', to: '15:00' }); b('u5', { date: C.addDays(m, 5) }); b('u3', { weekday: 6 }); b('u1', { date: C.addDays(m, 11), note: 'doktor' });
+  const base = m, all = n => db[n].map(x => x[0]), plan = C.autoAssign(C.shiftsFromTemplates(all('tpl'), base, C.DEFAULT_SETTINGS), [], all('user'), all('busy'), C.DEFAULT_SETTINGS).shifts;
+  for (let w = 0; w < 10; w++) { for (const s of plan) { const date = C.addDays(s.date, -7 * w); put('shift', { ...s, id: C.uid(), date }, C.dayNo(date)); } const id = C.addDays(base, -7 * w); put('week', { id, published: true, at: now }, C.dayNo(id)); }
 }
 try { db = JSON.parse(localStorage.getItem(KEY)); } catch { /* yok */ }
 if (!db || !db.product) seed();

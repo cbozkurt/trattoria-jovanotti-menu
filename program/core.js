@@ -120,18 +120,36 @@ function report(products, moves, alerts, from, to) {
   return { rows: [...map.values()], daily };
 }
 
+/* ---------- Finans ---------- */
+/* Ciro elle girilir; mal alımı teslimlerden, personel gideri plandaki saatlerden hesaplanır. */
+function finance({ sales, expenses, moves, shifts }, users, from, to) {
+  const wage = new Map(users.map(u => [u.id, u.wage || 0])), days = {}, c2 = n => Math.round(n * 100) / 100;
+  for (let d = dayNo(from); d <= dayNo(to); d++) days[fromDayNo(d)] = { sale: 0, buy: 0, staff: 0, other: 0 };
+  const add = (d, k, v) => { if (days[d]) days[d][k] += v || 0; };
+  for (const x of sales) add(x.id, 'sale', x.cash + x.card);
+  for (const x of expenses) add(x.date, 'other', x.amount);
+  for (const m of moves) if (m.type === 'in') add(localDate(m.at), 'buy', m.cost);
+  for (const x of shifts) if (x.staffId) add(x.date, 'staff', hours(x) * (wage.get(x.staffId) || 0));
+  const t = { sale: 0, buy: 0, staff: 0, other: 0 };
+  for (const d of Object.values(days)) for (const k in t) { d[k] = c2(d[k]); t[k] += d[k]; }
+  for (const k in t) t[k] = c2(t[k]);
+  return { days, total: t, rest: c2(t.sale - t.buy - t.staff - t.other) };
+}
+
 /* ---------- İşlemler ---------- */
 class Err extends Error { constructor(code) { super(code); this.code = code; } }
 const need = (c, code = 'bad') => { if (!c) throw new Err(code); };
 const str = (v, n = 80) => String(v == null ? '' : v).trim().slice(0, n);
 const num = (v, max = 1e6) => { const n = Math.round(Number(v) * 1000) / 1000; need(Number.isFinite(n) && Math.abs(n) <= max); return n; };
 const safeUser = u => { const { hash, ...r } = u; return r; };
+const noWage = u => { const { wage, ...r } = u; return r; };
 
 const PERM = {
   state: 'oks', ver: 'oks', lang: 'oks',
   status: 'ok', move: 'ok', undo: 'ok', missing: 'ok',
   alert: 'o', product: 'o', productDel: 'o', user: 'o', userDel: 'o', code: 'o', tpl: 'o', tplDel: 'o', settings: 'o',
   report: 'o', moves: 'o', weekMake: 'o', weekCopy: 'o', hours: 'o', weekClear: 'o', assign: 'o', shift: 'o', shiftDel: 'o', publish: 'o', seen: 'os',
+  supplier: 'o', supplierDel: 'o', order: 'o', orderAuto: 'o', orderState: 'o', orderReceive: 'o', sale: 'o', expense: 'o', expenseDel: 'o', finance: 'o',
   week: 'os', busy: 'os', busyDel: 'os'
 };
 const K = { owner: 'o', kitchen: 'k', staff: 's' };
@@ -179,18 +197,29 @@ async function handle(ctx, op, a = {}) {
     if (st === 'ok') await calm(p); else if (st !== p.status) await raise(p, st, '');
   };
 
+  const vendor = async name => { if (!(await store.list('supplier')).some(x => x.name === name)) await store.put('supplier', { id: uid(), name, phone: '', email: '', note: '' }, 0); };
+  const alertsOf = async (o, from, to) => { const ids = new Set(o.lines.map(l => l.productId)); for (const x of await store.list('alert', now - 90 * DAY)) if (x.state === from && ids.has(x.productId)) await store.put('alert', { ...x, state: to, [to + 'At']: now }, x.at); };
+  const lines = async (l, min) => {
+    need(Array.isArray(l) && l.length <= 100); const out = [];
+    for (const x of l) { const p = await get('product', x.productId), q = num(x.qty || 0), price = num(x.price == null ? p.price || 0 : x.price); need(q >= 0 && price >= 0 && !out.some(y => y.productId === p.id)); if (q >= min) out.push({ productId: p.id, name: p.name, de: p.de, unit: p.unit, qty: q, price }); }
+    return out;
+  };
+  const orderNo = async () => (await store.list('order')).reduce((n, o) => Math.max(n, o.no), 0) + 1;
+
   switch (op) {
     case 'ver': return {};
     case 'lang': need(['tr', 'de'].includes(a.lang)); await store.patch('user', me.id, { lang: a.lang }); return {};
     case 'state': {
-      const s = { me: safeUser(me), settings: await settings() };
+      const s = { me: own ? safeUser(me) : noWage(safeUser(me)), settings: await settings() };
       if (own || me.kind === 'kitchen') {
-        s.products = await store.list('product');
+        s.products = await store.list('product'); if (!own) for (const p of s.products) delete p.price;
         s.alerts = (await store.list('alert', now - 45 * DAY)).filter(x => x.state !== 'done');
       }
       if (own) {
         s.users = (await store.list('user')).map(safeUser); s.tpls = await store.list('tpl');
-        s.busy = await store.list('busy');
+        s.busy = await store.list('busy'); s.suppliers = await store.list('supplier');
+        s.orders = (await store.list('order', now - 180 * DAY)).reverse();
+        s.lastSales = await store.list('sale', dayNo(localDate(now)) - 7);
         s.notifs = (await store.list('notif', now - 14 * DAY)).filter(n => n.aud.includes('owner')).reverse().slice(0, 40);
       } else if (me.kind === 'staff') {
         s.busy = (await store.list('busy')).filter(b => b.userId === me.id);
@@ -221,7 +250,7 @@ async function handle(ctx, op, a = {}) {
       if (await store.get('move', mid)) return {}; // çevrimdışı tekrar gönderim
       const delta = a.type === 'in' ? q : a.type === 'count' ? (p.qty == null ? 0 : num(q - p.qty)) : -q;
       const at = a.at && a.at <= now && a.at > now - 2 * DAY ? a.at : now;
-      await store.put('move', { id: mid, productId: p.id, type: a.type, delta, at, by: me.name, first: p.qty == null && a.type === 'count' }, at);
+      await store.put('move', { id: mid, productId: p.id, type: a.type, delta, at, by: me.name, first: p.qty == null && a.type === 'count', ...(a.type === 'in' ? { cost: num(q * (own && a.price != null ? num(a.price) : p.price || 0)) } : {}), ...(own && a.orderId ? { orderId: str(a.orderId, 64) } : {}) }, at);
       if (a.type === 'count' || (a.type === 'in' && p.qty == null && p.status === 'out')) await store.patch('product', p.id, { qty: q });
       else await store.inc('product', p.id, 'qty', delta);
       await settle(p.id, a.type === 'in', a.type === 'use' || a.type === 'waste');
@@ -250,6 +279,7 @@ async function handle(ctx, op, a = {}) {
     }
     case 'product': {
       const name = str(a.name); need(name, 'name');
+      const sup = str(a.supplier); if (sup) await vendor(sup);
       const f = { name, de: str(a.de), cat: str(a.cat, 40) || 'Diğer', unit: str(a.unit, 12) || 'kg', min: num(a.min || 0), price: num(a.price || 0), supplier: str(a.supplier) };
       if (a.id) { await get('product', a.id); await store.patch('product', a.id, f); await settle(a.id, false, true); return { id: a.id }; }
       const p = { id: uid(), ...f, qty: null, status: 'ok' }; await store.put('product', p, 0); return { id: p.id };
@@ -261,10 +291,62 @@ async function handle(ctx, op, a = {}) {
     }
     case 'moves': return { moves: (await store.list('move', now - 30 * DAY)).filter(m => m.productId === a.id).reverse().slice(0, 30) };
 
+    /* Satın alma */
+    case 'supplier': {
+      const name = str(a.name); need(name, 'name'); const f = { name, phone: str(a.phone, 30), email: str(a.email), note: str(a.note, 200) }, all = await store.list('supplier');
+      need(!all.some(x => x.name === name && x.id !== a.id), 'dup');
+      if (!a.id) { const x = { id: uid(), ...f }; await store.put('supplier', x, 0); return { id: x.id }; }
+      const old = await get('supplier', a.id); await store.put('supplier', { ...old, ...f }, 0);
+      if (old.name !== name) {
+        for (const p of await store.list('product')) if (p.supplier === old.name) await store.patch('product', p.id, { supplier: name });
+        for (const o of await store.list('order')) if (o.supplier === old.name) await store.put('order', { ...o, supplier: name }, o.at);
+      }
+      return { id: old.id };
+    }
+    case 'supplierDel': { const x = await get('supplier', a.id); for (const p of await store.list('product')) if (p.supplier === x.name) await store.patch('product', p.id, { supplier: '' }); await store.del('supplier', x.id); return {}; }
+    case 'order': {
+      const sup = str(a.supplier); need(sup, 'supplier'); await vendor(sup); const l = await lines(a.lines, 0), old = a.id && await get('order', a.id); need(l.length, 'lines'); need(!old || old.state === 'draft', 'closed');
+      const o = { id: old ? old.id : uid(), no: old ? old.no : await orderNo(), at: old ? old.at : now, by: old ? old.by : me.name, supplier: sup, lines: l, note: str(a.note, 200), state: 'draft' };
+      await store.put('order', o, o.at); return { id: o.id };
+    }
+    /* Açık eksiklerden tedarikçi başına bir taslak; zaten siparişte olan ürün tekrar yazılmaz. */
+    case 'orderAuto': {
+      const busyIds = new Set((await store.list('order', now - 180 * DAY)).filter(o => o.state === 'draft' || o.state === 'sent').flatMap(o => o.lines.map(l => l.productId))), g = new Map();
+      for (const p of await store.list('product')) if (p.status !== 'ok' && !busyIds.has(p.id)) { const k = p.supplier || ''; g.set(k, (g.get(k) || []).concat({ productId: p.id, name: p.name, de: p.de, unit: p.unit, qty: p.min ? num(Math.max(p.min, p.min * 2 - (p.qty || 0))) : 0, price: p.price || 0 })); }
+      let no = await orderNo(); const out = [...g].map(([supplier, l]) => ({ id: uid(), no: no++, at: now, by: me.name, supplier, lines: l, note: '', state: 'draft' }));
+      await store.putMany('order', out.map(o => [o, o.at])); return { made: out.length };
+    }
+    case 'orderState': {
+      const o = await get('order', a.id); need((o.state === 'draft' && ['sent', 'cancelled'].includes(a.state)) || (o.state === 'sent' && a.state === 'cancelled'), 'closed');
+      if (a.state === 'sent') { need(o.supplier, 'supplier'); need(o.lines.length && o.lines.every(l => l.qty > 0), 'qty'); await alertsOf(o, 'open', 'ordered'); }
+      else if (o.state === 'sent') await alertsOf(o, 'ordered', 'open');
+      if (o.state === 'draft' && a.state === 'cancelled') await store.del('order', o.id); else await store.put('order', { ...o, state: a.state, [a.state + 'At']: now }, o.at);
+      return {};
+    }
+    case 'orderReceive': {
+      const o = await get('order', a.id); need(o.state === 'sent', 'closed'); const got = await lines(a.lines, 0.001); need(got.length && got.every(x => o.lines.some(l => l.productId === x.productId)), 'qty');
+      for (const l of got) { await handle(ctx, 'move', { id: l.productId, type: 'in', qty: l.qty, price: l.price, orderId: o.id, moveId: o.id + ':' + l.productId.slice(0, 27) }); if (l.price) await store.patch('product', l.productId, { price: l.price }); }
+      await store.put('order', { ...o, state: 'received', receivedAt: now, got }, o.at);
+      /* Gelmeyen ürün yeniden eksikler listesine döner. */
+      await alertsOf({ lines: o.lines.filter(l => !got.some(x => x.productId === l.productId)) }, 'ordered', 'open'); return {};
+    }
+
+    /* Finans */
+    case 'sale': {
+      need(isDate(a.date) && a.date <= addDays(localDate(now), 1), 'date'); const cash = num(a.cash || 0), card = num(a.card || 0); need(cash >= 0 && card >= 0);
+      if (!cash && !card) await store.del('sale', a.date); else await store.put('sale', { id: a.date, cash, card, note: str(a.note, 120), by: me.name }, dayNo(a.date)); return {};
+    }
+    case 'expense': { need(isDate(a.date), 'date'); const amount = num(a.amount); need(amount > 0, 'qty'); const old = a.id && await get('expense', a.id), x = { id: old ? old.id : uid(), date: a.date, cat: str(a.cat, 40) || 'Diğer', amount, note: str(a.note, 120), by: me.name }; await store.put('expense', x, dayNo(x.date)); return { id: x.id }; }
+    case 'expenseDel': await store.del('expense', str(a.id, 64)); return {};
+    case 'finance': {
+      need(isDate(a.from) && isDate(a.to)); const x = dayNo(a.from), y = dayNo(a.to); need(y >= x && y - x <= 370);
+      return { sales: await store.list('sale', x, y + 1), expenses: await store.list('expense', x, y + 1), shifts: await store.list('shift', x, y + 1), moves: (await store.list('move', (x - 1) * DAY, (y + 2) * DAY)).filter(m => m.type === 'in') };
+    }
+
     /* Kişiler */
     case 'user': {
       const name = str(a.name, 50); need(name, 'name'); need(['owner', 'kitchen', 'staff'].includes(a.kind));
-      const f = { name, kind: a.kind, roles: (a.roles || []).slice(0, 8).map(r => str(r, 30)).filter(Boolean), maxHours: num(a.maxHours || 40, 80), maxDays: num(a.maxDays || 5, 7), active: a.active !== false };
+      const f = { name, kind: a.kind, roles: (a.roles || []).slice(0, 8).map(r => str(r, 30)).filter(Boolean), maxHours: num(a.maxHours || 40, 80), maxDays: num(a.maxDays || 5, 7), wage: num(a.wage || 0, 1000), phone: str(a.phone, 30), active: a.active !== false };
       if (a.id) {
         const u = await get('user', a.id); need(u.id !== me.id || (f.kind === 'owner' && f.active), 'self');
         need(u.kind === f.kind, 'kind'); await store.patch('user', u.id, f); if (!f.active) await ctx.logout(u.id); return { id: u.id };
@@ -374,5 +456,5 @@ const seedTpls = () => [
   ['Salon sabah', 'Salon', '10:30', '16:00', 1, [1, 2, 3, 4, 5, 6]], ['Salon akşam', 'Salon', '16:00', '21:30', 1, [1, 2, 3]], ['Salon akşam', 'Salon', '16:00', '21:30', 2, [4, 5, 6]]
 ].map(([name, role, start, end, count, days]) => ({ id: uid(), name, role, start, end, count, days }));
 
-G.Core = { DAY, uid, dayNo, addDays, weekday, monday, localDate, hours, span, busyHit, blockers, autoAssign, shiftsFromTemplates, report, handle, Err, seedProducts, seedTpls, DEFAULT_SETTINGS, safeUser };
+G.Core = { DAY, uid, dayNo, addDays, weekday, monday, localDate, hours, span, busyHit, blockers, autoAssign, shiftsFromTemplates, report, finance, handle, Err, seedProducts, seedTpls, DEFAULT_SETTINGS, safeUser };
 })(globalThis);
