@@ -94,6 +94,8 @@ h2,h3,p{margin:0}
 .dish p{font-size:.88rem;line-height:1.35;color:#4A4F6E;margin-top:3px}
 .dish-meta{display:flex;align-items:center;gap:10px;margin-top:8px}
 .price{font-size:1.050rem;color:var(--coral)}
+.price.multi{display:flex;flex-wrap:wrap;gap:3px 14px}.price.multi span{white-space:nowrap}.price.multi small{font-size:.74rem;font-weight:600;color:#8C91AE;margin-right:5px}
+.dish-meta{flex-wrap:wrap}
 .tags{display:flex;gap:5px}
 .nr{margin-left:auto;font-size:.74rem;font-weight:600;letter-spacing:.05em;color:#8C91AE;white-space:nowrap}
 .tag{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#E3EBD8;color:#3E7A3A}
