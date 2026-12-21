@@ -15,10 +15,15 @@ const monday = d => addDays(d, -weekday(d));
 const localDate = (t = Date.now()) => { const x = new Date(t); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
 const mins = t => +t.slice(0, 2) * 60 + +t.slice(3);
 const span = s => { const b = dayNo(s.date) * 1440, a = mins(s.start); let e = mins(s.end); if (e <= a) e += 1440; return [b + a, b + e]; };
-const hours = s => { const [a, b] = span(s); return (b - a) / 60; };
+/* b = mola [başlangıç, bitiş]; çalışma süresinden düşülür. */
+const pause = s => { if (!s.b) return 0; let d = mins(s.b[1]) - mins(s.b[0]); if (d <= 0) d += 1440; return d / 60; };
+const hours = s => { const [a, b] = span(s); return (b - a) / 60 - pause(s); };
+const pauseOk = s => { if (!s.b) return true; if (!isTime(s.b[0]) || !isTime(s.b[1])) return false; const [a, e] = span(s); let x = dayNo(s.date) * 1440 + mins(s.b[0]); if (x < a) x += 1440; return x >= a && x + pause(s) * 60 <= e && pause(s) * 60 < e - a; };
+/* Gerçekleşen vardiya: kayıt yoksa plan geçerlidir, gelinmediyse null. */
+const actual = s => !s.real ? s : s.real.absent ? null : { ...s, start: s.real.start, end: s.real.end, b: s.real.b };
 
 /* ---------- Vardiya kuralları ---------- */
-const DEFAULT_SETTINGS = { rest: 11, dayMax: 10, open: [null, ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00']] };
+const DEFAULT_SETTINGS = { firm: 'Trattoria Jovanotti, Maria Theresien-Siedlung, Schedlerstraße 18, 2601 Sollenau', rest: 11, dayMax: 10, open: [null, ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00']] };
 
 function busyHit(busy, userId, shift) {
   const [a, b] = span(shift), d0 = dayNo(shift.date);
@@ -96,7 +101,7 @@ function shiftsFromTemplates(tpls, mon, settings) {
   for (let d = 0; d < 7; d++) {
     if (settings.open && !settings.open[d]) continue;
     for (const t of tpls) if (t.days.includes(d)) for (let i = 0; i < t.count; i++)
-      out.push({ id: uid(), date: addDays(mon, d), name: t.name, role: t.role, start: t.start, end: t.end, staffId: null });
+      out.push({ id: uid(), date: addDays(mon, d), name: t.name, role: t.role, start: t.start, end: t.end, b: t.b || null, staffId: null });
   }
   return out;
 }
@@ -129,7 +134,7 @@ function finance({ sales, expenses, moves, shifts }, users, from, to) {
   for (const x of sales) add(x.id, 'sale', x.cash + x.card);
   for (const x of expenses) add(x.date, 'other', x.amount);
   for (const m of moves) if (m.type === 'in') add(localDate(m.at), 'buy', m.cost);
-  for (const x of shifts) if (x.staffId) add(x.date, 'staff', hours(x) * (wage.get(x.staffId) || 0));
+  for (const x of shifts) { const r = x.staffId && actual(x); if (r) add(x.date, 'staff', hours(r) * (wage.get(x.staffId) || 0)); }
   const t = { sale: 0, buy: 0, staff: 0, other: 0 };
   for (const d of Object.values(days)) for (const k in t) { d[k] = c2(d[k]); t[k] += d[k]; }
   for (const k in t) t[k] = c2(t[k]);
@@ -148,7 +153,7 @@ const PERM = {
   state: 'oks', ver: 'oks', lang: 'oks',
   status: 'ok', move: 'ok', undo: 'ok', missing: 'ok',
   alert: 'o', product: 'o', productDel: 'o', user: 'o', userDel: 'o', code: 'o', tpl: 'o', tplDel: 'o', settings: 'o',
-  report: 'o', moves: 'o', weekMake: 'o', weekCopy: 'o', hours: 'o', weekClear: 'o', assign: 'o', shift: 'o', shiftDel: 'o', publish: 'o', seen: 'os',
+  report: 'o', moves: 'o', weekMake: 'o', weekCopy: 'o', hours: 'o', real: 'o', confirmMonth: 'o', weekClear: 'o', assign: 'o', shift: 'o', shiftDel: 'o', publish: 'o', seen: 'os',
   supplier: 'o', supplierDel: 'o', order: 'o', orderAuto: 'o', orderState: 'o', orderReceive: 'o', sale: 'o', expense: 'o', expenseDel: 'o', finance: 'o',
   week: 'os', busy: 'os', busyDel: 'os'
 };
@@ -197,6 +202,9 @@ async function handle(ctx, op, a = {}) {
     if (st === 'ok') await calm(p); else if (st !== p.status) await raise(p, st, '');
   };
 
+  /* Onaylanmış ayın saatleri arşivdir, değiştirilemez. */
+  const lock = async (...dates) => { for (const m of new Set(dates.map(d => d.slice(0, 7)))) need(!(await store.get('monthok', m)), 'confirmed'); };
+  const brk = x => x ? [String(x[0]), String(x[1])] : null;
   const vendor = async name => { if (!(await store.list('supplier')).some(x => x.name === name)) await store.put('supplier', { id: uid(), name, phone: '', email: '', note: '' }, 0); };
   const alertsOf = async (o, from, to) => { const ids = new Set(o.lines.map(l => l.productId)); for (const x of await store.list('alert', now - 90 * DAY)) if (x.state === from && ids.has(x.productId)) await store.put('alert', { ...x, state: to, [to + 'At']: now }, x.at); };
   const lines = async (l, min) => {
@@ -356,32 +364,34 @@ async function handle(ctx, op, a = {}) {
     }
     case 'code': { const u = await get('user', a.id), c = await ctx.newCode(u); await store.patch('user', u.id, { hash: c.hash }); if (u.id !== me.id) await ctx.logout(u.id); return { code: c.code }; }
     case 'userDel': {
-      const u = await get('user', a.id); need(u.id !== me.id, 'self'); await ctx.logout(u.id); await store.del('user', u.id);
+      const u = await get('user', a.id); need(u.id !== me.id, 'self'); await ctx.logout(u.id);
+      /* Adı eski saat kayıtlarında görünmeye devam etsin diye kişi gizlenir, kodu silinir. */
+      if (u.kind === 'staff' && (await store.list('shift')).some(x => x.staffId === u.id && x.date <= localDate(now))) await store.patch('user', u.id, { gone: true, active: false, hash: '', phone: '' }); else await store.del('user', u.id);
       for (const b of await store.list('busy')) if (b.userId === u.id) await store.del('busy', b.id);
-      for (const s of await store.list('shift', dayNo(localDate(now)))) if (s.staffId === u.id) await store.patch('shift', s.id, { staffId: null });
+      for (const s of await store.list('shift', dayNo(localDate(now)))) if (s.staffId === u.id && s.date > localDate(now)) await store.patch('shift', s.id, { staffId: null });
       return {};
     }
 
     /* Vardiya */
     case 'settings': {
       const open = (a.open || []).slice(0, 7).map(o => { if (!o) return null; need(isTime(o[0]) && isTime(o[1])); return [o[0], o[1]]; }); need(open.length === 7);
-      await store.put('meta', { id: 'settings', open, rest: num(a.rest, 24), dayMax: num(a.dayMax, 16) }, 0); return {};
+      await store.put('meta', { id: 'settings', open, rest: num(a.rest, 24), dayMax: num(a.dayMax, 16), firm: str(a.firm, 160) }, 0); return {};
     }
     case 'tpl': {
-      const t = { id: a.id ? (await get('tpl', a.id)).id : uid(), name: str(a.name, 40), role: str(a.role, 30), start: a.start, end: a.end, count: num(a.count, 20), days: (a.days || []).map(Number).filter(d => d >= 0 && d < 7) };
-      need(t.name && t.role, 'name'); need(isTime(t.start) && isTime(t.end) && t.count >= 1 && t.count % 1 === 0 && t.days.length);
+      const t = { id: a.id ? (await get('tpl', a.id)).id : uid(), name: str(a.name, 40), role: str(a.role, 30), start: a.start, end: a.end, b: brk(a.b), count: num(a.count, 20), days: (a.days || []).map(Number).filter(d => d >= 0 && d < 7) };
+      need(t.name && t.role, 'name'); need(isTime(t.start) && isTime(t.end) && t.count >= 1 && t.count % 1 === 0 && t.days.length); need(pauseOk({ ...t, date: '2026-01-01' }), 'pause');
       await store.put('tpl', t, 0); return { id: t.id };
     }
     case 'tplDel': await store.del('tpl', str(a.id, 64)); return {};
     case 'week': {
       need(isDate(a.monday)); const n = dayNo(monday(a.monday)), wk = await store.get('week', fromDayNo(n));
       if (own) return { week: wk, shifts: await store.list('shift', n, n + 7), around: (await store.list('shift', n - 2, n + 9)).filter(s => dayNo(s.date) < n || dayNo(s.date) >= n + 7) };
-      return { week: wk, shifts: wk && wk.published ? await store.list('shift', n, n + 7) : [] };
+      return { week: wk, shifts: wk && wk.published ? (await store.list('shift', n, n + 7)).map(({ real, ...x }) => x) : [] };
     }
     case 'weekMake': {
       need(isDate(a.monday)); const m = monday(a.monday), n = dayNo(m);
       if ((await store.list('shift', n, n + 7)).length) return {};
-      const list = shiftsFromTemplates(await store.list('tpl'), m, await settings()); need(list.length, 'notpl');
+      const list = shiftsFromTemplates(await store.list('tpl'), m, await settings()); need(list.length, 'notpl'); await lock(...list.map(x => x.date));
       await store.putMany('shift', list.map(s => [s, dayNo(s.date)])); return {};
     }
     case 'weekCopy': {
@@ -392,27 +402,37 @@ async function handle(ctx, op, a = {}) {
       const all = prev.concat(await store.list('shift', n + 7, n + 9)), out = []; let dropped = 0;
       for (const p of prev.slice().sort((x, y) => span(x)[0] - span(y)[0])) {
         if (cfg.open && !cfg.open[weekday(p.date)]) continue;
-        const s = { ...p, id: uid(), date: addDays(p.date, 7), staffId: null }, u = p.staffId && users.get(p.staffId);
+        const s = { ...p, id: uid(), date: addDays(p.date, 7), staffId: null, real: null }, u = p.staffId && users.get(p.staffId);
         /* Bu hafta işi olan ya da kuralı aşan kişi taşınmaz, vardiya boş kalır. */
         if (u && !blockers(u, s, all, busy, cfg).length) s.staffId = u.id; else if (p.staffId) dropped++;
         out.push(s); all.push(s);
       }
-      need(out.length, 'noprev'); await store.putMany('shift', out.map(s => [s, dayNo(s.date)])); return { dropped };
+      need(out.length, 'noprev'); await lock(...out.map(x => x.date)); await store.putMany('shift', out.map(s => [s, dayNo(s.date)])); return { dropped };
     }
-    case 'hours': { need(isDate(a.from) && isDate(a.to)); const x = dayNo(a.from), y = dayNo(a.to); need(y >= x && y - x <= 62); return { shifts: await store.list('shift', x, y + 1) }; }
-    case 'weekClear': { need(isDate(a.monday)); const n = dayNo(monday(a.monday)); for (const s of await store.list('shift', n, n + 7)) await store.del('shift', s.id); await store.del('week', fromDayNo(n)); return {}; }
+    case 'hours': { need(isDate(a.from) && isDate(a.to)); const x = dayNo(a.from), y = dayNo(a.to); need(y >= x && y - x <= 62); return { shifts: await store.list('shift', x, y + 1), ok: a.month ? await store.get('monthok', str(a.month, 7)) : null }; }
+    case 'real': {
+      const x = await get('shift', a.id), r = a.real; need(x.staffId && x.date <= localDate(now), 'date'); await lock(x.date); let real = null;
+      if (r && r.absent) real = { absent: true, note: str(r.note, 80) };
+      else if (r) { need(isTime(r.start) && isTime(r.end)); real = { start: r.start, end: r.end, b: brk(r.b), note: str(r.note, 80) }; need(pauseOk({ ...x, ...real }), 'pause'); if (!real.note && real.start === x.start && real.end === x.end && JSON.stringify(real.b) === JSON.stringify(x.b || null)) real = null; }
+      await store.put('shift', { ...x, real }, dayNo(x.date)); return {};
+    }
+    case 'confirmMonth': {
+      const m = str(a.month, 7); need(isDate(m + '-01')); if (a.on === false) { await store.del('monthok', m); return {}; }
+      need(addDays(localDate(now), 1).slice(0, 7) > m, 'monthopen'); await store.put('monthok', { id: m, by: me.name, at: now }, 0); return {};
+    }
+    case 'weekClear': { need(isDate(a.monday)); const n = dayNo(monday(a.monday)), l = await store.list('shift', n, n + 7); await lock(...l.map(x => x.date)); for (const s of l) await store.del('shift', s.id); await store.del('week', fromDayNo(n)); return {}; }
     case 'assign': {
-      need(Array.isArray(a.list) && a.list.length <= 300); const ids = new Set((await store.list('user')).filter(u => u.kind === 'staff').map(u => u.id));
+      need(Array.isArray(a.list) && a.list.length <= 300); const ids = new Set((await store.list('user')).filter(u => u.kind === 'staff' && !u.gone).map(u => u.id));
       const out = [];
-      for (const x of a.list) { const s = await store.get('shift', str(x.id, 64)); if (!s) continue; need(!x.staffId || ids.has(x.staffId), 'gone'); out.push([{ ...s, staffId: x.staffId || null }, dayNo(s.date)]); }
+      for (const x of a.list) { const s = await store.get('shift', str(x.id, 64)); if (!s) continue; need(!x.staffId || ids.has(x.staffId), 'gone'); if ((x.staffId || null) === s.staffId) continue; await lock(s.date); out.push([{ ...s, staffId: x.staffId || null, real: null }, dayNo(s.date)]); }
       await store.putMany('shift', out); return {};
     }
     case 'shift': {
       need(isDate(a.date) && isTime(a.start) && isTime(a.end)); const old = a.id && await get('shift', a.id);
-      const s = { id: old ? old.id : uid(), date: a.date, name: str(a.name, 40) || str(a.role, 30), role: str(a.role, 30), start: a.start, end: a.end, staffId: old ? old.staffId : a.staffId ? (await get('user', a.staffId)).id : null }; need(s.role);
+      const s = { id: old ? old.id : uid(), date: a.date, name: str(a.name, 40) || str(a.role, 30), role: str(a.role, 30), start: a.start, end: a.end, b: brk(a.b), real: old ? old.real || null : null, staffId: old ? old.staffId : a.staffId ? (await get('user', a.staffId)).id : null }; need(s.role); need(pauseOk(s), 'pause'); await lock(s.date, ...(old ? [old.date] : []));
       await store.put('shift', s, dayNo(s.date)); return { id: s.id };
     }
-    case 'shiftDel': await store.del('shift', str(a.id, 64)); return {};
+    case 'shiftDel': { const x = await get('shift', a.id); await lock(x.date); await store.del('shift', x.id); return {}; }
     case 'publish': {
       need(isDate(a.monday)); const m = monday(a.monday), n = dayNo(m), on = a.on !== false;
       await store.put('week', { id: m, published: on, at: now }, n);
@@ -456,5 +476,5 @@ const seedTpls = () => [
   ['Salon sabah', 'Salon', '10:30', '16:00', 1, [1, 2, 3, 4, 5, 6]], ['Salon akşam', 'Salon', '16:00', '21:30', 1, [1, 2, 3]], ['Salon akşam', 'Salon', '16:00', '21:30', 2, [4, 5, 6]]
 ].map(([name, role, start, end, count, days]) => ({ id: uid(), name, role, start, end, count, days }));
 
-G.Core = { DAY, uid, dayNo, addDays, weekday, monday, localDate, hours, span, busyHit, blockers, autoAssign, shiftsFromTemplates, report, finance, handle, Err, seedProducts, seedTpls, DEFAULT_SETTINGS, safeUser };
+G.Core = { DAY, uid, dayNo, addDays, weekday, monday, localDate, hours, span, pause, actual, busyHit, blockers, autoAssign, shiftsFromTemplates, report, finance, handle, Err, seedProducts, seedTpls, DEFAULT_SETTINGS, safeUser };
 })(globalThis);

@@ -1,7 +1,7 @@
 /* Tarayıcıda çalışan deneme sürümü: aynı mantık, örnek veri, sunucu yok. */
 (() => {
 'use strict';
-const C = globalThis.Core, KEY = 'jv-demo-4', D = C.DAY;
+const C = globalThis.Core, KEY = 'jv-demo-5', D = C.DAY;
 let db, who = 'owner';
 const copy = x => JSON.parse(JSON.stringify(x));
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* bu sekmeyle sınırlı kalır */ } };
@@ -42,6 +42,7 @@ function seed() {
   b('u1', { weekday: 2, note: 'okul' }); b('u4', { weekday: 1, from: '08:00', to: '15:00' }); b('u5', { date: C.addDays(m, 5) }); b('u3', { weekday: 6 }); b('u1', { date: C.addDays(m, 11), note: 'doktor' });
   const base = m, all = n => db[n].map(x => x[0]), plan = C.autoAssign(C.shiftsFromTemplates(all('tpl'), base, C.DEFAULT_SETTINGS), [], all('user'), all('busy'), C.DEFAULT_SETTINGS).shifts;
   for (let w = 0; w < 10; w++) { for (const s of plan) { const date = C.addDays(s.date, -7 * w); put('shift', { ...s, id: C.uid(), date }, C.dayNo(date)); } const id = C.addDays(base, -7 * w); put('week', { id, published: true, at: now }, C.dayNo(id)); }
+  const past = all('shift').filter(x => x.staffId && x.date < td).sort((x, y) => x.date < y.date ? 1 : -1); past[3].real = { start: past[3].start, end: past[3].end === '16:00' ? '17:00' : '22:15', b: past[3].end === '16:00' ? ['13:30', '14:00'] : null, note: 'yoğunluk' }; past[14].real = { absent: true, note: 'hastalık' };
 }
 try { db = JSON.parse(localStorage.getItem(KEY)); } catch { /* yok */ }
 if (!db || !db.product) seed();
