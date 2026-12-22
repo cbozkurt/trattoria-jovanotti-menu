@@ -1,7 +1,7 @@
 /* Tarayıcıda çalışan deneme sürümü: aynı mantık, örnek veri, sunucu yok. */
 (() => {
 'use strict';
-const C = globalThis.Core, KEY = 'jv-demo-5', D = C.DAY;
+const C = globalThis.Core, KEY = 'jv-demo-6', D = C.DAY;
 let db, who = 'owner';
 const copy = x => JSON.parse(JSON.stringify(x));
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* bu sekmeyle sınırlı kalır */ } };
@@ -43,6 +43,13 @@ function seed() {
   const base = m, all = n => db[n].map(x => x[0]), plan = C.autoAssign(C.shiftsFromTemplates(all('tpl'), base, C.DEFAULT_SETTINGS), [], all('user'), all('busy'), C.DEFAULT_SETTINGS).shifts;
   for (let w = 0; w < 10; w++) { for (const s of plan) { const date = C.addDays(s.date, -7 * w); put('shift', { ...s, id: C.uid(), date }, C.dayNo(date)); } const id = C.addDays(base, -7 * w); put('week', { id, published: true, at: now }, C.dayNo(id)); }
   const past = all('shift').filter(x => x.staffId && x.date < td).sort((x, y) => x.date < y.date ? 1 : -1); past[3].real = { start: past[3].start, end: past[3].end === '16:00' ? '17:00' : '22:15', b: past[3].end === '16:00' ? ['13:30', '14:00'] : null, note: 'yoğunluk' }; past[14].real = { absent: true, note: 'hastalık' };
+  /* Günlük kontrol, rezervasyon ve reçete örnekleri; isimler ve miktarlar uydurmadır. */
+  const T = C.seedTasks(), y60 = C.addDays(td, -60), who2 = ['Marco', 'Deniz', 'Kerem', 'Paolo'];
+  for (const t of T) { t.since = y60; put('task', t); }
+  for (let i = 60; i >= 0; i--) { const date = C.addDays(td, -i); T.forEach((t, j) => { if (!t.days.includes(C.weekday(date)) || (!i && j > 3) || (i === 6 && j > 9)) return; const hot = i === 9 && j === 1, temp = t.group === 'temp', value = !temp ? null : hot ? 9.2 : Math.round((t.max < 0 ? -19.5 : 3) * 10 + rnd() * 18) / 10; put('check', { id: date + ':' + t.id, date, taskId: t.id, name: t.name, de: t.de, group: t.group, max: t.max, value, ...(temp ? { over: hot } : {}), note: hot ? 'Ware umgelagert, Dichtung getauscht' : '', at: Math.min(now, +new Date(date + 'T' + (t.group === 'open' || temp ? '10:1' : '21:2') + j % 10 + ':00')), by: who2[(i + (j > 5)) % 4] }, C.dayNo(date)); }); }
+  const op = k => { let d = td; for (;; d = C.addDays(d, 1)) if (C.weekday(d) && !k--) return d; };
+  [[0, '12:30', 'Huber', 4, '3', ''], [0, '18:00', 'Yılmaz', 6, '7', 'çocuk sandalyesi'], [0, '19:30', 'Gruber', 2, '', ''], [1, '18:30', 'Steiner', 8, '10', 'doğum günü'], [2, '19:00', 'Bauer', 3, '', ''], [3, '12:00', 'Demir', 12, '10+11', 'aile yemeği']].forEach(([k, time, name, count, table, note]) => { const date = op(k); put('resv', { id: C.uid(), date, time, name, count, phone: '', table, note, state: 'booked', by: 'Elif', at: now }, C.dayNo(date)); });
+  for (const [name, price, extra, l] of [['Margherita', 9.5, 0.15, { 'Pizza unu': 0.18, 'Pizza sosu': 0.09, 'Mozzarella': 0.12 }], ['Salami', 11.9, 0.15, { 'Pizza unu': 0.18, 'Pizza sosu': 0.09, 'Mozzarella': 0.12, 'Salam': 0.07 }], ['Spaghetti Bolognese', 10.9, 0.45, { 'Dana kıyma': 0.14, 'Pizza sosu': 0.12 }]]) put('recipe', { id: C.uid(), name, price, vat: 10, extra, note: '', lines: Object.entries(l).map(([n, qty]) => ({ productId: pr(n).id, qty })) });
 }
 try { db = JSON.parse(localStorage.getItem(KEY)); } catch { /* yok */ }
 if (!db || !db.product) seed();

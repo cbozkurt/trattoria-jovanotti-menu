@@ -142,6 +142,15 @@ function finance({ sales, expenses, moves, shifts }, users, from, to) {
 }
 
 /* ---------- İşlemler ---------- */
+/* Günlük kontrol: o gün yapılması gereken işler. since: görev eklenmeden önceki günler eksik sayılmaz. */
+const dueTasks = (tasks, date) => tasks.filter(t => t.days.includes(weekday(date)) && (!t.since || t.since <= date));
+/* Tabak maliyeti: malzeme miktarı ürün birimiyle (kg, L, adet) tutulur. Fiyat KDV dahil, oranlar KDV hariç hesaplanır. */
+function recipeCost(r, products) {
+  const m = new Map(products.map(p => [p.id, p])); let cost = r.extra || 0, missing = 0;
+  for (const l of r.lines) { const p = m.get(l.productId); if (p && p.price) cost += l.qty * p.price; else missing++; }
+  const net = r.price / (1 + (r.vat || 0) / 100); return { cost, net, left: net - cost, pct: net > 0 ? cost / net * 100 : null, missing };
+}
+
 class Err extends Error { constructor(code) { super(code); this.code = code; } }
 const need = (c, code = 'bad') => { if (!c) throw new Err(code); };
 const str = (v, n = 80) => String(v == null ? '' : v).trim().slice(0, n);
@@ -155,6 +164,7 @@ const PERM = {
   alert: 'o', product: 'o', productDel: 'o', user: 'o', userDel: 'o', code: 'o', tpl: 'o', tplDel: 'o', settings: 'o',
   report: 'o', moves: 'o', weekMake: 'o', weekCopy: 'o', hours: 'o', real: 'o', confirmMonth: 'o', weekClear: 'o', assign: 'o', shift: 'o', shiftDel: 'o', publish: 'o', seen: 'os',
   supplier: 'o', supplierDel: 'o', order: 'o', orderAuto: 'o', orderState: 'o', orderReceive: 'o', sale: 'o', expense: 'o', expenseDel: 'o', finance: 'o',
+  check: 'ok', uncheck: 'ok', checks: 'o', task: 'o', taskDel: 'o', resv: 'os', resvState: 'os', resvDel: 'os', recipe: 'o', recipeDel: 'o',
   week: 'os', busy: 'os', busyDel: 'os'
 };
 const K = { owner: 'o', kitchen: 'k', staff: 's' };
@@ -223,7 +233,12 @@ async function handle(ctx, op, a = {}) {
         s.products = await store.list('product'); if (!own) for (const p of s.products) delete p.price;
         s.alerts = (await store.list('alert', now - 45 * DAY)).filter(x => x.state !== 'done');
       }
+      if (own || me.kind === 'kitchen') { const n = dayNo(localDate(now)); s.tasks = await store.list('task'); s.checks = await store.list('check', n - 2, n + 1); }
+      if (me.kind === 'kitchen') s.names = (await store.list('user')).filter(u => u.kind !== 'kitchen' && u.active !== false).map(u => u.name);
+      /* Misafir adı ve telefonu mutfağa gitmez. */
+      else s.resv = await store.list('resv', dayNo(localDate(now)) - 7);
       if (own) {
+        s.recipes = await store.list('recipe');
         s.users = (await store.list('user')).map(safeUser); s.tpls = await store.list('tpl');
         s.busy = await store.list('busy'); s.suppliers = await store.list('supplier');
         s.orders = (await store.list('order', now - 180 * DAY)).reverse();
@@ -338,6 +353,42 @@ async function handle(ctx, op, a = {}) {
       /* Gelmeyen ürün yeniden eksikler listesine döner. */
       await alertsOf({ lines: o.lines.filter(l => !got.some(x => x.productId === l.productId)) }, 'ordered', 'open'); return {};
     }
+
+    /* Günlük kontrol. Kayıt o gün yapılır; internet kesilirse 2 gün içinde gönderilebilir. */
+    case 'check': {
+      const t = await get('task', a.id), td = localDate(now); need(isDate(a.date) && a.date <= td && a.date >= addDays(td, -2), 'date');
+      const c = { id: a.date + ':' + t.id, date: a.date, taskId: t.id, name: t.name, de: t.de, group: t.group, max: t.max, value: null, note: str(a.note, 160), at: a.at && a.at <= now && a.at > now - 2 * DAY ? a.at : now, by: own ? me.name : str(a.who, 50) || me.name };
+      if (t.group === 'temp') {
+        need(a.value !== '' && a.value != null, 'qty'); c.value = num(a.value, 200); c.over = c.value > t.max; need(!c.over || c.note, 'overnote');
+        const old = await store.get('check', c.id);
+        if (c.over && !(old && old.over)) await tell('owner', ['Sıcaklık yüksek: ' + t.name, `${c.value} °C, sınır ${t.max} °C · ${c.note}`], ['Temperatur zu hoch: ' + (t.de || t.name), `${c.value} °C, Grenze ${t.max} °C · ${c.note}`]);
+      }
+      await store.put('check', c, dayNo(a.date)); return {};
+    }
+    case 'uncheck': { const td = localDate(now); need(isDate(a.date) && a.date <= td && a.date >= addDays(td, -2), 'date'); await store.del('check', a.date + ':' + str(a.id, 64)); return {}; }
+    case 'checks': { need(isDate(a.from) && isDate(a.to)); const x = dayNo(a.from), y = dayNo(a.to); need(y >= x && y - x <= 62); return { checks: await store.list('check', x, y + 1) }; }
+    case 'task': {
+      const old = a.id && await get('task', a.id), t = { id: old ? old.id : uid(), name: str(a.name), de: str(a.de), group: a.group, max: a.group === 'temp' ? num(a.max, 200) : null, days: (a.days || []).map(Number).filter(d => d >= 0 && d < 7), since: old ? old.since : localDate(now) };
+      need(t.name, 'name'); need(['open', 'temp', 'clean', 'close'].includes(t.group) && t.days.length); await store.put('task', t, 0); return { id: t.id };
+    }
+    case 'taskDel': await store.del('task', str(a.id, 64)); return {};
+
+    /* Rezervasyon */
+    case 'resv': {
+      const old = a.id && await get('resv', a.id), r = { id: old ? old.id : uid(), date: a.date, time: a.time, name: str(a.name, 60), count: num(a.count, 500), phone: str(a.phone, 30), table: str(a.table, 20), note: str(a.note, 160), state: old ? old.state : 'booked', by: old ? old.by : me.name, at: old ? old.at : now };
+      need(r.name, 'name'); need(isDate(r.date) && isTime(r.time), 'date'); need(r.count >= 1 && r.count % 1 === 0, 'qty'); await store.put('resv', r, dayNo(r.date)); return { id: r.id };
+    }
+    case 'resvState': { const r = await get('resv', a.id); need(['booked', 'came', 'noshow', 'cancelled'].includes(a.state)); await store.put('resv', { ...r, state: a.state }, dayNo(r.date)); return {}; }
+    case 'resvDel': await store.del('resv', str(a.id, 64)); return {};
+
+    /* Reçete */
+    case 'recipe': {
+      const old = a.id && await get('recipe', a.id), ids = new Set((await store.list('product')).map(p => p.id)); need(Array.isArray(a.lines) && a.lines.length <= 60);
+      const r = { id: old ? old.id : uid(), name: str(a.name), price: num(a.price || 0), vat: num(a.vat || 0, 100), extra: num(a.extra || 0), lines: a.lines.map(l => ({ productId: str(l.productId, 64), qty: num(l.qty) })), note: str(a.note, 400) };
+      need(r.name, 'name'); need(r.lines.length, 'lines'); need(r.price > 0 && r.extra >= 0 && r.vat >= 0 && r.lines.every(l => l.qty > 0), 'qty'); need(r.lines.every(l => ids.has(l.productId) || (old && old.lines.some(x => x.productId === l.productId))), 'gone');
+      await store.put('recipe', r, 0); return { id: r.id };
+    }
+    case 'recipeDel': await store.del('recipe', str(a.id, 64)); return {};
 
     /* Finans */
     case 'sale': {
@@ -476,5 +527,13 @@ const seedTpls = () => [
   ['Salon sabah', 'Salon', '10:30', '16:00', 1, [1, 2, 3, 4, 5, 6]], ['Salon akşam', 'Salon', '16:00', '21:30', 1, [1, 2, 3]], ['Salon akşam', 'Salon', '16:00', '21:30', 2, [4, 5, 6]]
 ].map(([name, role, start, end, count, days]) => ({ id: uid(), name, role, start, end, count, days }));
 
-G.Core = { DAY, uid, dayNo, addDays, weekday, monday, localDate, hours, span, pause, actual, busyHit, blockers, autoAssign, shiftsFromTemplates, report, finance, handle, Err, seedProducts, seedTpls, DEFAULT_SETTINGS, safeUser };
+/* Başlangıç listesi, patron değiştirir. Sınırlar: soğutma en çok 6 °C, derin dondurucu en çok -15 °C (hedef -18). */
+const seedTasks = () => [
+  ['temp', 'Buzdolabı 1', 'Kühlschrank 1', 6], ['temp', 'Buzdolabı 2', 'Kühlschrank 2', 6], ['temp', 'Derin dondurucu', 'Tiefkühler', -15],
+  ['open', 'Eller, tezgâh ve ekipman temiz', 'Hände, Arbeitsflächen und Geräte sauber'], ['open', 'Son kullanma tarihleri kontrol edildi', 'Mindesthaltbarkeit geprüft'], ['open', 'Sabun, havlu ve dezenfektan dolu', 'Seife, Papier und Desinfektion aufgefüllt'],
+  ['clean', 'Tezgâh ve kesme tahtaları dezenfekte edildi', 'Arbeitsflächen und Schneidbretter desinfiziert'], ['clean', 'Zemin yıkandı', 'Boden gereinigt'], ['clean', 'Fritöz ve ocak temizlendi', 'Fritteuse und Herd gereinigt'],
+  ['close', 'Yiyecekler kapatıldı ve etiketlendi', 'Lebensmittel abgedeckt und beschriftet'], ['close', 'Çöpler çıkarıldı', 'Müll entsorgt'], ['close', 'Ocak, fırın ve gaz kapalı', 'Herd, Ofen und Gas aus']
+].map(([group, name, de, max = null]) => ({ id: uid(), group, name, de, max, days: [1, 2, 3, 4, 5, 6], since: localDate() }));
+
+G.Core = { dueTasks, recipeCost, seedTasks, DAY, uid, dayNo, addDays, weekday, monday, localDate, hours, span, pause, actual, busyHit, blockers, autoAssign, shiftsFromTemplates, report, finance, handle, Err, seedProducts, seedTpls, DEFAULT_SETTINGS, safeUser };
 })(globalThis);
