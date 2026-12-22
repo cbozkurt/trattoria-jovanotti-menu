@@ -13,6 +13,7 @@ const addDays = (d, n) => fromDayNo(dayNo(d) + n);
 const weekday = d => (new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7; // 0 = Pazartesi
 const monday = d => addDays(d, -weekday(d));
 const localDate = (t = Date.now()) => { const x = new Date(t); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
+const localTime = t => { const x = new Date(t); return pad(x.getHours()) + ':' + pad(x.getMinutes()); };
 const mins = t => +t.slice(0, 2) * 60 + +t.slice(3);
 const span = s => { const b = dayNo(s.date) * 1440, a = mins(s.start); let e = mins(s.end); if (e <= a) e += 1440; return [b + a, b + e]; };
 /* b = mola [başlangıç, bitiş]; çalışma süresinden düşülür. */
@@ -23,7 +24,7 @@ const pauseOk = s => { if (!s.b) return true; if (!isTime(s.b[0]) || !isTime(s.b
 const actual = s => !s.real ? s : s.real.absent ? null : { ...s, start: s.real.start, end: s.real.end, b: s.real.b };
 
 /* ---------- Vardiya kuralları ---------- */
-const DEFAULT_SETTINGS = { firm: 'Trattoria Jovanotti, Maria Theresien-Siedlung, Schedlerstraße 18, 2601 Sollenau', rest: 11, dayMax: 10, open: [null, ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00']] };
+const DEFAULT_SETTINGS = { resv: { online: false, dur: 120, max: 10 }, firm: 'Trattoria Jovanotti, Maria Theresien-Siedlung, Schedlerstraße 18, 2601 Sollenau', rest: 11, dayMax: 10, open: [null, ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00']] };
 
 function busyHit(busy, userId, shift) {
   const [a, b] = span(shift), d0 = dayNo(shift.date);
@@ -142,6 +143,25 @@ function finance({ sales, expenses, moves, shifts }, users, from, to) {
 }
 
 /* ---------- İşlemler ---------- */
+/* Masa doluluğu: aynı gün, kalış süresi çakışan etkin rezervasyonların masaları. */
+const holds = r => r.state === 'booked' || r.state === 'came';
+function busyTables(resvs, r, dur) {
+  const s = new Set(), t = mins(r.time);
+  for (const x of resvs) if (x.id !== r.id && x.date === r.date && holds(x) && Math.abs(mins(x.time) - t) < dur) for (const id of x.tables || []) s.add(id);
+  return s;
+}
+/* En az boş sandalye bırakan masa; tek masa yetmezse aynı alandan en çok üç masa birleşir. */
+function suggestTables(tables, busy, count) {
+  const f = tables.filter(t => !busy.has(t.id)).sort((a, b) => a.seats - b.seats), one = f.find(t => t.seats >= count); if (one) return [one.id];
+  let best = null, area; const go = (from, ids, seats, left) => { if (seats >= count) { if (!best || ids.length < best.ids.length || (ids.length === best.ids.length && seats < best.seats)) best = { ids, seats }; return; } if (!left) return; for (let i = from; i < f.length; i++) if (!ids.length || f[i].area === area) { if (!ids.length) area = f[i].area; go(i + 1, ids.concat(f[i].id), seats + f[i].seats, left - 1); } };
+  go(0, [], 0, 3); return best ? best.ids : [];
+}
+/* Misafirin seçebileceği saatler: yarım saatte bir, kapanıştan bir saat öncesine kadar, bugün için en erken bir saat sonrası. */
+function bookSlots(open, date, now) {
+  const o = open[weekday(date)]; if (!o) return []; const a = mins(o[0]); let b = mins(o[1]); if (b <= a) b += 1440; b = Math.min(b, 1440); const min = date === localDate(now) ? mins(localTime(now)) + 60 : 0, out = [];
+  for (let t = Math.ceil(a / 30) * 30; t <= b - 60; t += 30) if (t >= min) out.push(String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0')); return out;
+}
+
 /* Günlük kontrol: o gün yapılması gereken işler. since: görev eklenmeden önceki günler eksik sayılmaz. */
 const dueTasks = (tasks, date) => tasks.filter(t => t.days.includes(weekday(date)) && (!t.since || t.since <= date));
 /* Tabak maliyeti: malzeme miktarı ürün birimiyle (kg, L, adet) tutulur. Fiyat KDV dahil, oranlar KDV hariç hesaplanır. */
@@ -164,10 +184,10 @@ const PERM = {
   alert: 'o', product: 'o', productDel: 'o', user: 'o', userDel: 'o', code: 'o', tpl: 'o', tplDel: 'o', settings: 'o',
   report: 'o', moves: 'o', weekMake: 'o', weekCopy: 'o', hours: 'o', real: 'o', confirmMonth: 'o', weekClear: 'o', assign: 'o', shift: 'o', shiftDel: 'o', publish: 'o', seen: 'os',
   supplier: 'o', supplierDel: 'o', order: 'o', orderAuto: 'o', orderState: 'o', orderReceive: 'o', sale: 'o', expense: 'o', expenseDel: 'o', finance: 'o',
-  check: 'ok', uncheck: 'ok', checks: 'o', task: 'o', taskDel: 'o', resv: 'os', resvState: 'os', resvDel: 'os', recipe: 'o', recipeDel: 'o',
+  check: 'ok', uncheck: 'ok', checks: 'o', task: 'o', taskDel: 'o', resv: 'os', resvState: 'os', resvDel: 'os', resvSet: 'o', table: 'o', tableDel: 'o', book: 'g', bookInfo: 'g', recipe: 'o', recipeDel: 'o',
   week: 'os', busy: 'os', busyDel: 'os'
 };
-const K = { owner: 'o', kitchen: 'k', staff: 's' };
+const K = { owner: 'o', kitchen: 'k', staff: 's', guest: 'g' };
 
 /* ctx: { store, user, now, push(users, text), hash(code) } */
 async function handle(ctx, op, a = {}) {
@@ -175,10 +195,10 @@ async function handle(ctx, op, a = {}) {
   need(Object.hasOwn(PERM, op), 'bad'); need(PERM[op].includes(K[me.kind]), 'forbidden');
   const get = async (c, id) => { const x = await store.get(c, str(id, 64)); need(x, 'gone'); return x; };
   const settings = async () => ({ ...DEFAULT_SETTINGS, ...(await store.get('meta', 'settings') || {}) });
-  const tell = async (aud, tr, de) => {
+  const tell = async (aud, tr, de, url) => {
     const users = (await store.list('user')).filter(u => u.active !== false && (aud === 'owner' ? u.kind === 'owner' : aud.includes(u.id)));
     await store.put('notif', { id: uid(), at: now, aud: aud === 'owner' ? ['owner'] : aud, tr, de }, now);
-    await ctx.push(users, { tr, de });
+    await ctx.push(users, { tr, de, url });
   };
   const raise = async (p, status, note) => {
     const old = p.alertId && await store.get('alert', p.alertId);
@@ -214,6 +234,7 @@ async function handle(ctx, op, a = {}) {
 
   /* Onaylanmış ayın saatleri arşivdir, değiştirilemez. */
   const lock = async (...dates) => { for (const m of new Set(dates.map(d => d.slice(0, 7)))) need(!(await store.get('monthok', m)), 'confirmed'); };
+  const freeOr = async r => { if (!(r.tables || []).length) return; const b = busyTables(await store.list('resv', dayNo(r.date), dayNo(r.date) + 1), r, (await settings()).resv.dur); need(!r.tables.some(id => b.has(id)), 'tabletaken'); };
   const brk = x => x ? [String(x[0]), String(x[1])] : null;
   const vendor = async name => { if (!(await store.list('supplier')).some(x => x.name === name)) await store.put('supplier', { id: uid(), name, phone: '', email: '', note: '' }, 0); };
   const alertsOf = async (o, from, to) => { const ids = new Set(o.lines.map(l => l.productId)); for (const x of await store.list('alert', now - 90 * DAY)) if (x.state === from && ids.has(x.productId)) await store.put('alert', { ...x, state: to, [to + 'At']: now }, x.at); };
@@ -236,7 +257,7 @@ async function handle(ctx, op, a = {}) {
       if (own || me.kind === 'kitchen') { const n = dayNo(localDate(now)); s.tasks = await store.list('task'); s.checks = await store.list('check', n - 2, n + 1); }
       if (me.kind === 'kitchen') s.names = (await store.list('user')).filter(u => u.kind !== 'kitchen' && u.active !== false).map(u => u.name);
       /* Misafir adı ve telefonu mutfağa gitmez. */
-      else s.resv = await store.list('resv', dayNo(localDate(now)) - 7);
+      else { s.resv = await store.list('resv', dayNo(localDate(now)) - 7); s.tables = await store.list('table'); }
       if (own) {
         s.recipes = await store.list('recipe');
         s.users = (await store.list('user')).map(safeUser); s.tpls = await store.list('tpl');
@@ -375,10 +396,33 @@ async function handle(ctx, op, a = {}) {
 
     /* Rezervasyon */
     case 'resv': {
-      const old = a.id && await get('resv', a.id), r = { id: old ? old.id : uid(), date: a.date, time: a.time, name: str(a.name, 60), count: num(a.count, 500), phone: str(a.phone, 30), table: str(a.table, 20), note: str(a.note, 160), state: old ? old.state : 'booked', by: old ? old.by : me.name, at: old ? old.at : now };
-      need(r.name, 'name'); need(isDate(r.date) && isTime(r.time), 'date'); need(r.count >= 1 && r.count % 1 === 0, 'qty'); await store.put('resv', r, dayNo(r.date)); return { id: r.id };
+      const old = a.id && await get('resv', a.id), all = await store.list('table'), ids = [...new Set((a.tables || []).slice(0, 10).map(x => str(x, 64)))], r = { ...(old || {}), id: old ? old.id : uid(), date: a.date, time: a.time, name: str(a.name, 60), count: num(a.count, 500), phone: str(a.phone, 30), tables: ids, table: '', note: str(a.note, 200), state: !old || (a.confirm && old.state === 'request') ? 'booked' : old.state, by: old ? old.by : me.name, at: old ? old.at : now };
+      need(r.name, 'name'); need(isDate(r.date) && isTime(r.time), 'date'); need(r.count >= 1 && r.count % 1 === 0, 'qty');
+      r.table = ids.map(id => { const t = all.find(x => x.id === id); need(t, 'gone'); return t.name; }).join(' + ');
+      if (holds(r)) await freeOr(r); await store.put('resv', r, dayNo(r.date)); return { id: r.id };
     }
-    case 'resvState': { const r = await get('resv', a.id); need(['booked', 'came', 'noshow', 'cancelled'].includes(a.state)); await store.put('resv', { ...r, state: a.state }, dayNo(r.date)); return {}; }
+    case 'resvState': { const r = await get('resv', a.id); need(['booked', 'came', 'noshow', 'cancelled', 'declined'].includes(a.state)); const n = { ...r, state: a.state }; if (holds(n) && !holds(r)) await freeOr(n); await store.put('resv', n, dayNo(r.date)); return {}; }
+    case 'resvSet': { const c = await settings(), dur = num(a.dur, 600), max = num(a.max, 100); need(dur >= 30 && max >= 1 && max % 1 === 0, 'qty'); await store.put('meta', { ...c, id: 'settings', resv: { online: !!a.online, dur, max } }, 0); return {}; }
+    case 'table': {
+      const old = a.id && await get('table', a.id), name = str(a.name, 20), area = str(a.area, 30), seats = num(a.seats, 100), all = await store.list('table'); need(seats >= 1 && seats % 1 === 0, 'qty');
+      if (old) { need(name, 'name'); need(!all.some(x => x.name === name && x.id !== old.id), 'duptable'); await store.put('table', { ...old, name, area, seats }, 0); return {}; }
+      /* Birden çok masa: kullanılmayan numaralardan devam eder. */
+      const n = num(a.n || 1, 60), used = new Set(all.map(x => x.name)), out = []; need(n >= 1 && n % 1 === 0 && all.length + n <= 200, 'qty');
+      if (name) { need(n === 1 && !used.has(name), 'duptable'); out.push(name); } else for (let i = 1; out.length < n; i++) if (!used.has(String(i))) out.push(String(i));
+      await store.putMany('table', out.map(x => [{ id: uid(), name: x, area, seats }, 0])); return {};
+    }
+    case 'tableDel': { const t = await get('table', a.id), td = localDate(now); need(!(await store.list('resv', dayNo(td))).some(r => (holds(r) || r.state === 'request') && (r.tables || []).includes(t.id)), 'tableused'); await store.del('table', t.id); return {}; }
+
+    /* Misafir formu: oturumsuz. Boş masa bilgisi verilmez, istek onay bekler. */
+    case 'bookInfo': { const c = await settings(); return { on: c.resv.online, open: c.open, max: c.resv.max, firm: c.firm }; }
+    case 'book': {
+      const c = await settings(), td = localDate(now); need(c.resv.online, 'closed');
+      const r = { id: uid(), date: a.date, time: a.time, name: str(a.name, 60), count: num(a.count, 500), phone: str(a.phone, 30), note: str(a.note, 200), tables: [], table: '', state: 'request', by: 'web', lang: ['de', 'en', 'it', 'fr', 'tr'].includes(a.lang) ? a.lang : 'de', at: now };
+      need(r.name, 'name'); need(r.phone.replace(/\D/g, '').length >= 6, 'phone'); need(isDate(r.date) && r.date >= td && r.date <= addDays(td, 90) && bookSlots(c.open, r.date, now).includes(r.time), 'date'); need(r.count >= 1 && r.count % 1 === 0 && r.count <= c.resv.max, 'qty');
+      const day = await store.list('resv', dayNo(r.date), dayNo(r.date) + 1), tel = r.phone.replace(/\D/g, ''); if (day.some(x => x.state === 'request' && x.phone.replace(/\D/g, '') === tel && x.time === r.time)) return {}; need(day.filter(x => x.state === 'request').length < 60, 'full');
+      await store.put('resv', r, dayNo(r.date)); const w = r.date.slice(8) + '.' + r.date.slice(5, 7) + '. ' + r.time;
+      await tell('owner', ['Yeni masa isteği: ' + r.name, `${w}, ${r.count} kişi. Onayını bekliyor`], ['Neue Tischanfrage: ' + r.name, `${w}, ${r.count} Personen. Wartet auf Bestätigung`], '/#rezerv'); return {};
+    }
     case 'resvDel': await store.del('resv', str(a.id, 64)); return {};
 
     /* Reçete */
@@ -426,7 +470,7 @@ async function handle(ctx, op, a = {}) {
     /* Vardiya */
     case 'settings': {
       const open = (a.open || []).slice(0, 7).map(o => { if (!o) return null; need(isTime(o[0]) && isTime(o[1])); return [o[0], o[1]]; }); need(open.length === 7);
-      await store.put('meta', { id: 'settings', open, rest: num(a.rest, 24), dayMax: num(a.dayMax, 16), firm: str(a.firm, 160) }, 0); return {};
+      await store.put('meta', { ...(await settings()), id: 'settings', open, rest: num(a.rest, 24), dayMax: num(a.dayMax, 16), firm: str(a.firm, 160) }, 0); return {};
     }
     case 'tpl': {
       const t = { id: a.id ? (await get('tpl', a.id)).id : uid(), name: str(a.name, 40), role: str(a.role, 30), start: a.start, end: a.end, b: brk(a.b), count: num(a.count, 20), days: (a.days || []).map(Number).filter(d => d >= 0 && d < 7) };
@@ -535,5 +579,5 @@ const seedTasks = () => [
   ['close', 'Yiyecekler kapatıldı ve etiketlendi', 'Lebensmittel abgedeckt und beschriftet'], ['close', 'Çöpler çıkarıldı', 'Müll entsorgt'], ['close', 'Ocak, fırın ve gaz kapalı', 'Herd, Ofen und Gas aus']
 ].map(([group, name, de, max = null]) => ({ id: uid(), group, name, de, max, days: [1, 2, 3, 4, 5, 6], since: localDate() }));
 
-G.Core = { dueTasks, recipeCost, seedTasks, DAY, uid, dayNo, addDays, weekday, monday, localDate, hours, span, pause, actual, busyHit, blockers, autoAssign, shiftsFromTemplates, report, finance, handle, Err, seedProducts, seedTpls, DEFAULT_SETTINGS, safeUser };
+G.Core = { busyTables, suggestTables, bookSlots, holds, dueTasks, recipeCost, seedTasks, DAY, uid, dayNo, addDays, weekday, monday, localDate, hours, span, pause, actual, busyHit, blockers, autoAssign, shiftsFromTemplates, report, finance, handle, Err, seedProducts, seedTpls, DEFAULT_SETTINGS, safeUser };
 })(globalThis);

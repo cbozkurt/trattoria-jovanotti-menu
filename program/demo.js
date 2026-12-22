@@ -1,7 +1,7 @@
 /* Tarayıcıda çalışan deneme sürümü: aynı mantık, örnek veri, sunucu yok. */
 (() => {
 'use strict';
-const C = globalThis.Core, KEY = 'jv-demo-6', D = C.DAY;
+const C = globalThis.Core, KEY = 'jv-demo-7', D = C.DAY;
 let db, who = 'owner';
 const copy = x => JSON.parse(JSON.stringify(x));
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* bu sekmeyle sınırlı kalır */ } };
@@ -48,7 +48,9 @@ function seed() {
   for (const t of T) { t.since = y60; put('task', t); }
   for (let i = 60; i >= 0; i--) { const date = C.addDays(td, -i); T.forEach((t, j) => { if (!t.days.includes(C.weekday(date)) || (!i && j > 3) || (i === 6 && j > 9)) return; const hot = i === 9 && j === 1, temp = t.group === 'temp', value = !temp ? null : hot ? 9.2 : Math.round((t.max < 0 ? -19.5 : 3) * 10 + rnd() * 18) / 10; put('check', { id: date + ':' + t.id, date, taskId: t.id, name: t.name, de: t.de, group: t.group, max: t.max, value, ...(temp ? { over: hot } : {}), note: hot ? 'Ware umgelagert, Dichtung getauscht' : '', at: Math.min(now, +new Date(date + 'T' + (t.group === 'open' || temp ? '10:1' : '21:2') + j % 10 + ':00')), by: who2[(i + (j > 5)) % 4] }, C.dayNo(date)); }); }
   const op = k => { let d = td; for (;; d = C.addDays(d, 1)) if (C.weekday(d) && !k--) return d; };
-  [[0, '12:30', 'Huber', 4, '3', ''], [0, '18:00', 'Yılmaz', 6, '7', 'çocuk sandalyesi'], [0, '19:30', 'Gruber', 2, '', ''], [1, '18:30', 'Steiner', 8, '10', 'doğum günü'], [2, '19:00', 'Bauer', 3, '', ''], [3, '12:00', 'Demir', 12, '10+11', 'aile yemeği']].forEach(([k, time, name, count, table, note]) => { const date = op(k); put('resv', { id: C.uid(), date, time, name, count, phone: '', table, note, state: 'booked', by: 'Elif', at: now }, C.dayNo(date)); });
+  put('meta', { id: 'settings', ...C.DEFAULT_SETTINGS, resv: { online: true, dur: 120, max: 10 } });
+  [[1, 2], [2, 2], [3, 4], [4, 4], [5, 4], [6, 4], [7, 6], [8, 6], [9, 8], [10, 2, 1], [11, 4, 1], [12, 4, 1]].forEach(([n, seats, out]) => put('table', { id: 't' + n, name: String(n), area: out ? 'Teras' : 'Salon', seats }));
+  [[0, '12:30', 'Huber', 4, [3], ''], [0, '18:00', 'Yılmaz', 6, [7], 'çocuk sandalyesi'], [0, '19:30', 'Gruber', 2, [1], ''], [0, '19:00', 'Moser', 4, [4], ''], [0, '20:00', 'Leitner', 3, [], ''], [1, '18:30', 'Steiner', 8, [9], 'doğum günü'], [2, '19:00', 'Bauer', 3, [5], ''], [3, '12:00', 'Demir', 12, [7, 8], 'aile yemeği'], [1, '19:00', 'Wagner', 5, null, 'Bitte ruhiger Tisch']].forEach(([k, time, name, count, t, note]) => { const date = op(k), web = !t; put('resv', { id: C.uid(), date, time, name, count, phone: web ? '+43 000 000000' : '', tables: (t || []).map(n => 't' + n), table: (t || []).join(' + '), note, state: web ? 'request' : 'booked', by: web ? 'web' : 'Elif', ...(web ? { lang: 'de' } : {}), at: now }, C.dayNo(date)); });
   for (const [name, price, extra, l] of [['Margherita', 9.5, 0.15, { 'Pizza unu': 0.18, 'Pizza sosu': 0.09, 'Mozzarella': 0.12 }], ['Salami', 11.9, 0.15, { 'Pizza unu': 0.18, 'Pizza sosu': 0.09, 'Mozzarella': 0.12, 'Salam': 0.07 }], ['Spaghetti Bolognese', 10.9, 0.45, { 'Dana kıyma': 0.14, 'Pizza sosu': 0.12 }]]) put('recipe', { id: C.uid(), name, price, vat: 10, extra, note: '', lines: Object.entries(l).map(([n, qty]) => ({ productId: pr(n).id, qty })) });
 }
 try { db = JSON.parse(localStorage.getItem(KEY)); } catch { /* yok */ }
@@ -56,10 +58,11 @@ if (!db || !db.product) seed();
 
 let chain = Promise.resolve();
 globalThis.DEMO = {
-  call(op, a) {
+  guest: (op, a) => globalThis.DEMO.call(op, a, { id: '', name: 'web', kind: 'guest' }),
+  call(op, a, as) {
     const job = chain.then(async () => {
       if (op === 'ver') return {};
-      const user = await store.get('user', who); let sent = null;
+      const user = as || await store.get('user', who); let sent = null;
       const out = await C.handle({ store, user, now: Date.now(), logout: async () => {}, newCode: async u => ({ code: String(Math.floor(Math.random() * 9e7) + 1e7).slice(0, u.kind === 'owner' ? 8 : 6), hash: 'demo' }), push: async (us, t) => { sent = [us, t]; } }, op, a) || {};
       if (op !== 'state' && op !== 'week' && op !== 'report') persist();
       if (sent) phone(sent[0].map(u => u.name).join(', '), sent[1]);
@@ -69,12 +72,14 @@ globalThis.DEMO = {
   }
 };
 function phone(to, t) {
-  const el = document.getElementById('phone'), x = document.documentElement.lang === 'de' ? t.de : t.tr; el.textContent = '';
+  const el = document.getElementById('phone'); if (!el) return; const x = document.documentElement.lang === 'de' ? t.de : t.tr; el.textContent = '';
   const mk = (n, v) => { const e = document.createElement(n); e.textContent = v; el.append(e); };
   mk('small', (document.documentElement.lang === 'de' ? 'Mitteilung aufs Handy: ' : 'Telefona giden bildirim: ') + to); mk('b', x[0]); mk('span', x[1]); el.hidden = false; clearTimeout(phone.t); phone.t = setTimeout(() => { el.hidden = true; }, 6000);
 }
+/* Misafir formu başka sekmede açılır; gelen istek bu sekmeye de düşer. */
+addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; const n = (db.notif || []).length; db = JSON.parse(e.newValue); const l = db.notif || []; if (globalThis.JV) JV.load(); if (l.length > n && who === 'owner') phone('Patron', l[l.length - 1][0]); });
 document.addEventListener('DOMContentLoaded', () => {
-  const bar = document.getElementById('demobar');
+  const bar = document.getElementById('demobar'); if (!bar) return;
   const paint = () => bar.querySelectorAll('[data-who]').forEach(b => b.classList.toggle('on', b.dataset.who === who));
   bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'demoreset') { seed(); persist(); } else who = b.dataset.who; paint(); JV.reset(); try { history.replaceState(null, '', '#'); } catch { /* önemsiz */ } JV.load(); scrollTo(0, 0); });
   paint();
