@@ -43,14 +43,11 @@ footer a{display:inline-flex;align-items:center;min-height:44px;color:#fff;font-
 <footer><svg viewBox="0 0 480 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0,20 q60,-30 120,0 t120,0 q60,-30 120,0 t120,0 q60,-30 120,0 t120,0 q60,-30 120,0 t120,0 q60,-30 120,0 t120,0 q60,-30 120,0 t120,0 q60,-30 120,0 t120,0 q60,-30 120,0 t120,0 V40 H0 Z" fill="#E0552F"/></svg><a href="../" data-de="Zur Speisekarte" data-it="Vai al menù" data-en="See the menu" data-fr="Voir la carte" data-tr="Menüye git">Zur Speisekarte</a></footer>
 <script>
 (function(){
-  var L=['de','it','en','fr','tr'];
   function set(l){
     document.documentElement.lang=l;
     document.querySelectorAll('[data-de]').forEach(function(e){e.textContent=e.getAttribute('data-'+l);});
     document.querySelectorAll('nav button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.l===l);});
   }
-  var n=(navigator.languages||[navigator.language||'de']).map(function(x){return x.slice(0,2).toLowerCase();}).filter(function(x){return L.indexOf(x)>=0;})[0];
-  set(n||'en');
   document.querySelector('nav').addEventListener('click',function(e){var b=e.target.closest('button');if(b)set(b.dataset.l);});
 })();
 </script>
