@@ -110,6 +110,17 @@ dialog.ed h2{margin:0;padding:16px 16px 12px;font:italic 600 1.5rem Georgia,seri
 .toast{position:fixed;left:14px;right:14px;bottom:86px;z-index:20;margin:0 auto;max-width:520px;background:var(--ink);color:var(--foam);border-radius:14px;padding:13px 16px;font-size:.92rem;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .toast.err{background:#B3261E}
 .load{text-align:center;padding:60px 0;color:var(--mute)}
+.vt{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.vc{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.vc span,.vh{display:block;color:var(--mute);font-size:.84rem}.vc b{display:block;font-size:1.7rem;line-height:1.2}
+.vp{margin-top:10px}.vh{margin:0 0 12px;min-height:1.4em}.vh b{color:var(--ink)}
+.vb{display:flex;align-items:flex-end;height:150px;border-bottom:1px solid var(--line)}
+.vb button{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;border:0;background:none;padding:0 1px;border-radius:4px 4px 0 0}
+.vb i{display:block;width:100%;background:var(--coral);border-radius:4px 4px 0 0}
+.vb button.on{background:rgba(28,32,80,.08)}.vb button:focus-visible{outline:2px solid var(--ink)}
+.vx{display:flex;justify-content:space-between;color:var(--mute);font-size:.78rem;margin-top:6px}
+.vl{width:100%;border-collapse:collapse;font-size:.92rem}.vl th,.vl td{padding:8px 16px;text-align:right;border-top:1px solid var(--line)}
+.vl th:first-child,.vl td:first-child{text-align:left;white-space:nowrap}.vl th+th,.vl td+td{padding-left:0}.vt~.hint{margin-top:10px}.vl td{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -135,7 +146,7 @@ var T={
  expired:{de:'Der Zugang ist abgelaufen oder ungültig. Bitte neu einrichten.',tr:'Erişim süresi dolmuş veya geçersiz. Lütfen yeniden kurun.'},
  no_write:{de:'Der Schlüssel darf in diesem Repository nicht schreiben (Contents: Read and write fehlt).',tr:'Anahtarın bu depoya yazma izni yok (Contents: Read and write eksik).'},
  net:{de:'Das hat nicht geklappt. Bitte erneut versuchen.',tr:'Olmadı. Lütfen tekrar deneyin.'},
- dishes:{de:'Gerichte',tr:'Yemekler'},options:{de:'Auswahl',tr:'Seçenekler'},prices:{de:'Preise',tr:'Fiyatlar'},search:{de:'Gericht suchen …',tr:'Yemek ara …'},
+ dishes:{de:'Gerichte',tr:'Yemekler'},options:{de:'Auswahl',tr:'Seçenekler'},visits:{de:'Besuche',tr:'Ziyaret'},prices:{de:'Preise',tr:'Fiyatlar'},search:{de:'Gericht suchen …',tr:'Yemek ara …'},
  new_dish:{de:'+ Neues Gericht',tr:'+ Yeni yemek'},new_dish_h:{de:'Neues Gericht',tr:'Yeni yemek'},save:{de:'Speichern',tr:'Kaydet'},saving:{de:'Speichert …',tr:'Kaydediliyor …'},
  saved_all:{de:'Alles gespeichert',tr:'Hepsi kaydedildi'},unsaved:{de:'Nicht gespeichert',tr:'Kaydedilmedi'},discard:{de:'Verwerfen',tr:'Vazgeç'},
  discard_q:{de:'Alle nicht gespeicherten Änderungen verwerfen?',tr:'Kaydedilmemiş tüm değişiklikler silinsin mi?'},
@@ -166,6 +177,11 @@ var T={
  sort_hint:{de:'Am Griff links ziehen oder die Pfeile benutzen. Kategorie antippen, um ihre Gerichte zu sortieren.',tr:'Soldaki tutamaçtan sürükle ya da okları kullan. Yemekleri sıralamak için kategoriye dokun.'},edit:{de:'Bearbeiten',tr:'Düzenle'},
  new_cat:{de:'+ Neue Kategorie',tr:'+ Yeni kategori'},new_cat_h:{de:'Neue Kategorie',tr:'Yeni kategori'},cat_name:{de:'Name der Kategorie',tr:'Kategori adı'},
  photo_add:{de:'Foto wählen',tr:'Fotoğraf seç'},photo_rm:{de:'Foto entfernen',tr:'Fotoğrafı kaldır'},photo_err:{de:'Das Bild konnte nicht gelesen werden.',tr:'Resim okunamadı.'},
+ v_today:{de:'Heute',tr:'Bugün'},v_yest:{de:'Gestern',tr:'Dün'},v_7:{de:'Letzte 7 Tage',tr:'Son 7 gün'},v_30:{de:'Letzte 30 Tage',tr:'Son 30 gün'},
+ v_list:{de:'Tag für Tag',tr:'Gün gün'},v_day:{de:'Tag',tr:'Gün'},v_menu:{de:'Speisekarte',tr:'Menü'},v_ciao:{de:'Bewertungsseite',tr:'Yorum sayfası'},
+ v_total:{de:'Seit {d} wurde die Speisekarte {n} Mal geöffnet.',tr:'{d} tarihinden beri menü {n} kez açıldı.'},
+ v_hint:{de:'Gezählt wird jedes Öffnen, nicht jede Person. Neu laden zählt nicht.',tr:'Kişi değil, her açılış sayılır. Sayfayı yenilemek sayılmaz.'},
+ v_err:{de:'Die Zahlen konnten nicht geladen werden.',tr:'Sayılar yüklenemedi.'},
  local:{de:'Testmodus: Änderungen bleiben nur in diesem Browser.',tr:'Test modu: değişiklikler sadece bu tarayıcıda kalır.'}
 };
 var ui='de';try{ui=localStorage.getItem('jova-panel-ui')||'de';}catch(e){}
@@ -282,9 +298,9 @@ function drawBar(){var o=document.querySelector('.bar'),d=dirty();if(o)o.remove(
   h('button',{class:'pri',type:'button',id:'save',text:t('save'),disabled:!d,onclick:save})));}
 function mainView(){view=mainView;var main=h('main');
  function tabBtn(k,label){return h('button',{type:'button',class:tab===k?'on':'',text:label,onclick:function(){tab=k;sortMode=false;mainView();window.scrollTo(0,0);}});}
- if(tab==='dishes')drawDishes(main);else if(tab==='prices')drawPrices(main);else drawGroups(main);
- shell(h('div',{class:'wrap'},h('nav',{class:'tabs'},tabBtn('dishes',t('dishes')),tabBtn('prices',t('prices')),tabBtn('options',t('options'))),main,
-  h('p',null,h('a',{class:'link',href:'../',target:'_blank',rel:'noopener',text:t('view_menu')}))),true);drawBar();}
+ if(tab==='dishes')drawDishes(main);else if(tab==='prices')drawPrices(main);else if(tab==='visits')drawVisits(main);else drawGroups(main);
+ shell(h('div',{class:'wrap'},h('nav',{class:'tabs'},tabBtn('dishes',t('dishes')),tabBtn('prices',t('prices')),tabBtn('options',t('options')),tabBtn('visits',t('visits'))),main,
+  h('p',null,h('a',{class:'link',href:'../?intern',target:'_blank',rel:'noopener',text:t('view_menu')}))),true);drawBar();}
 function badge(cls,text){return h('span',{class:'bd '+cls,text:text});}
 function arrows(up,down){return [h('button',{type:'button',class:'ic',text:'▲','aria-label':t('up'),title:t('up'),onclick:up}),h('button',{type:'button',class:'ic',text:'▼','aria-label':t('down'),title:t('down'),onclick:down})];}
 function mvCat(cat,d){var l=catIds();if(move(l,cat,d))setCats(l);}
@@ -440,6 +456,33 @@ function editGroup(g){var G=g?clone(grp(g)):{n:{de:''},min:0,max:1,items:[]},n=i
   btn('sec',t('cancel'),function(){dlg.close();}),
   g?btn('sec danger',t('del'),function(){if(!confirm(t('del_q')))return;if(base.opts[g])w.opts[g]=null;else delete w.opts[g];dlg.close();refresh();}):null,
   g&&base.opts[g]&&Object.prototype.hasOwnProperty.call(w.opts,g)?btn('sec',t('reset'),function(){delete w.opts[g];dlg.close();refresh();}):null]);}
+
+/* ---------- visits: page openings per day, counted by zaehler.ashx on the web server ---------- */
+var visits=null;
+async function loadVisits(){var u=/\.github\.io$/.test(location.hostname)?'https://speiseklick.com/jovanotti/zaehler.ashx':'../zaehler.ashx';
+ var r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new ApiError(r.status,'zaehler');return r.json();}
+function drawVisits(main){var box=h('div',null,h('p',{class:'load',text:'…'}));main.appendChild(box);
+ if(visits)fillVisits(box);
+ loadVisits().then(function(v){visits=v;fillVisits(box);}).catch(function(){if(!visits){box.textContent='';box.appendChild(h('p',{class:'hint',text:t('v_err')}));}});}
+function fillVisits(box){var loc=ui==='tr'?'tr-TR':'de-AT',D=visits.days,p=visits.today.split('-'),keys=[],i;
+ function key(back){return new Date(Date.UTC(+p[0],p[1]-1,p[2]-back)).toISOString().slice(0,10);}
+ function val(k,s){return (D[k]&&D[k][s])||0;}
+ function sum(a,s){return a.reduce(function(x,k){return x+val(k,s);},0);}
+ function num(n){return n.toLocaleString(loc);}
+ function day(k,o){return new Date(k+'T12:00:00Z').toLocaleDateString(loc,Object.assign({timeZone:'UTC'},o));}
+ function tile(l,n){return h('div',{class:'vc'},h('span',{text:l}),h('b',{text:num(n)}));}
+ for(i=29;i>=0;i--)keys.push(key(i));
+ var all=Object.keys(D),max=Math.max.apply(null,keys.map(function(k){return val(k,'menu');}).concat(1)),info=h('p',{class:'vh','aria-live':'polite'}),bars=h('div',{class:'vb'});
+ function pick(b,k){bars.querySelectorAll('.on').forEach(function(x){x.classList.remove('on');});b.classList.add('on');
+  info.textContent='';add(info,[day(k,{weekday:'long',day:'numeric',month:'long'})+': ',h('b',{text:num(val(k,'menu'))})]);}
+ keys.forEach(function(k){var n=val(k,'menu'),b=h('button',{type:'button','aria-label':day(k,{day:'numeric',month:'long'})+': '+n},n?h('i',{style:'height:'+Math.max(2,n/max*100)+'%'}):null);
+  ['click','mouseenter','focus'].forEach(function(ev){b.addEventListener(ev,function(){pick(b,k);});});bars.appendChild(b);});
+ pick(bars.lastChild,keys[29]);
+ box.textContent='';add(box,[h('div',{class:'vt'},tile(t('v_today'),val(keys[29],'menu')),tile(t('v_yest'),val(keys[28],'menu')),tile(t('v_7'),sum(keys.slice(23),'menu')),tile(t('v_30'),sum(keys,'menu'))),
+  h('div',{class:'vc vp'},info,bars,h('div',{class:'vx'},h('span',{text:day(keys[0],{day:'numeric',month:'short'})}),h('span',{text:t('v_today')}))),
+  h('details',{class:'cat'},h('summary',null,h('b',{text:t('v_list')})),h('table',{class:'vl'},h('tr',null,h('th',{text:t('v_day')}),h('th',{text:t('v_menu')}),h('th',{text:t('v_ciao')})),
+   keys.slice().reverse().filter(function(k){return D[k];}).map(function(k){return h('tr',null,h('td',{text:day(k,{weekday:'short',day:'numeric',month:'short'})}),h('td',{text:num(val(k,'menu'))}),h('td',{text:num(val(k,'ciao'))}));}))),
+  h('p',{class:'hint',text:(all.length?t('v_total',num(sum(all,'menu'))).replace('{d}',day(all.sort()[0],{day:'numeric',month:'long',year:'numeric'}))+' ':'')+t('v_hint')})]);}
 
 /* ---------- save ---------- */
 async function save(){var b=document.getElementById('save');if(b){b.disabled=true;b.textContent=t('saving');}
