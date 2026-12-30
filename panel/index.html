@@ -144,7 +144,7 @@ var T={
  name:{de:'Name',tr:'İsim'},price:{de:'Preis (€)',tr:'Fiyat (€)'},desc:{de:'Beschreibung',tr:'Açıklama'},
  trans:{de:'Übersetzungen',tr:'Çeviriler'},trans_hint:{de:'Leer = der deutsche Text wird angezeigt.',tr:'Boş = Almanca metin gösterilir.'},
  trans_chk:{de:'Deutsch geändert – bitte die Übersetzungen anpassen oder leeren.',tr:'Almanca değişti – çevirileri de düzeltin veya boşaltın.'},
- marks:{de:'Kennzeichnung',tr:'İşaretler'},out:{de:'Heute nicht verfügbar',tr:'Bugün yok'},off:{de:'Ausblenden (nicht in der Karte)',tr:'Gizle (menüde görünmez)'},
+ marks:{de:'Kennzeichnung',tr:'İşaretler'},out:{de:'Heute nicht verfügbar',tr:'Bugün yok'},off:{de:'Vorübergehend ausblenden (nicht in der Karte)',tr:'Geçici olarak kaldır (menüde görünmez)'},
  al:{de:'Allergene (z. B. A, C, G)',tr:'Alerjenler (örn. A, C, G)'},nr:{de:'Nummer',tr:'Numara'},dish_opts:{de:'Auswahl-Gruppen für dieses Gericht',tr:'Bu yemeğin seçenek grupları'},
  apply:{de:'Übernehmen',tr:'Tamam'},cancel:{de:'Abbrechen',tr:'İptal'},del:{de:'Löschen',tr:'Sil'},reset:{de:'Original',tr:'Orijinal'},
  err_name:{de:'Bitte einen Namen eingeben.',tr:'Lütfen bir isim girin.'},err_price:{de:'Bitte einen gültigen Preis eingeben, z. B. 12,50.',tr:'Lütfen geçerli bir fiyat girin, örn. 12,50.'},
@@ -153,6 +153,8 @@ var T={
  new_group:{de:'+ Neue Gruppe',tr:'+ Yeni grup'},new_group_h:{de:'Neue Gruppe',tr:'Yeni grup'},g_name:{de:'Name der Gruppe',tr:'Grup adı'},g_req:{de:'Auswahl ist Pflicht',tr:'Seçim zorunlu'},
  g_max:{de:'Höchstens wählbar',tr:'En fazla kaç tane'},g_fold:{de:'Eingeklappt anzeigen',tr:'Kapalı göster'},g_items:{de:'Einträge (Bezeichnung, Aufpreis €)',tr:'Seçenekler (ad, ek fiyat €)'},
  add_item:{de:'+ Eintrag',tr:'+ Seçenek'},i_name:{de:'Bezeichnung',tr:'Ad'},used:{de:'{n} × verwendet',tr:'{n} yemekte'},del_q:{de:'Wirklich löschen?',tr:'Gerçekten silinsin mi?'},
+ del_dish_q:{de:'„{n}“ löschen? Du kannst es unten unter „Gelöschte Gerichte“ zurückholen.',tr:'„{n}“ silinsin mi? Alttaki „Silinen yemekler“ bölümünden geri alabilirsin.'},
+ deleted:{de:'Gelöschte Gerichte',tr:'Silinen yemekler'},restore:{de:'Zurückholen',tr:'Geri al'},
  prices_hint:{de:'Preis antippen, ändern, weiter zum nächsten. Am Ende unten auf „Speichern“.',tr:'Fiyata dokun, değiştir, sonrakine geç. Sonunda alttan „Kaydet“.'},
  bulk:{de:'Viele Preise auf einmal ändern',tr:'Toplu fiyat değiştir'},
  bulk_hint:{de:'Zum Beispiel 5 für 5 % teurer oder -10 für 10 % günstiger. Gilt erst nach „Speichern“; mit „Verwerfen“ machst du es rückgängig.',tr:'Örneğin 5 → %5 zam, -10 → %10 indirim. „Kaydet“ten sonra geçerli olur; „Vazgeç“ ile geri alınır.'},
@@ -260,7 +262,11 @@ function refresh(){var y=window.scrollY;mainView();window.scrollTo(0,y);}
 function allCats(){var a=Object.keys(base.cats);Object.keys(w.cats).forEach(function(c){if(!base.cats[c]&&w.cats[c]&&w.cats[c].new)a.push(c);});return a;}
 function catIds(){var all=allCats(),out=(w.catOrder||[]).filter(function(c){return all.indexOf(c)>-1;});all.forEach(function(c){if(out.indexOf(c)<0)out.push(c);});return out;}
 function catName(c){var o=w.cats[c];return (o&&o.n)||base.cats[c]||{de:c};}
-function rawDishIds(cat){return allIds().filter(function(id){return (base.items[id]?base.items[id].cat:w.items[id].cat)===cat;});}
+/* A deleted original dish stays in the changes as {off,del}: the menu leaves it out, the panel lists it under "deleted". */
+function isDel(id){return !!(w.items[id]&&w.items[id].del);}
+function delDish(id){if(base.items[id])w.items[id]=Object.assign({},w.items[id],{off:true,del:true});else delete w.items[id];}
+function undelDish(id){var o=Object.assign({},w.items[id]);delete o.off;delete o.del;if(Object.keys(o).length)w.items[id]=o;else delete w.items[id];}
+function rawDishIds(cat){return allIds().filter(function(id){return !isDel(id)&&(base.items[id]?base.items[id].cat:w.items[id].cat)===cat;});}
 function dishIds(cat){var all=rawDishIds(cat),out=(w.order[cat]||[]).filter(function(id){return all.indexOf(id)>-1;});all.forEach(function(id){if(out.indexOf(id)<0)out.push(id);});return out;}
 function move(l,x,d){var i=l.indexOf(x),j=i+d;if(i<0||j<0||j>=l.length)return false;l.splice(i,1);l.splice(j,0,x);return true;}
 function src(p){if(!p)return '../img/plate.svg';if(preview[p])return preview[p];return /^data:/.test(p)?p:'../'+p;}
@@ -327,7 +333,10 @@ function drawDishes(main){var box=h('div'),s=h('input',{type:'search',placeholde
       e.tags.indexOf('scharf')>-1?badge('',base.tags.scharf[ui]||base.tags.scharf.de):null,e.d.de?h('small',{text:e.d.de}):null),
      h('span',{class:'rp',text:eur(e.p)+' €'})));});
    if(!sortMode)det.appendChild(h('button',{class:'add',type:'button',text:t('new_dish'),onclick:function(){editDish(null,cat);}}));box.appendChild(det);});
-  if(!q)box.appendChild(h('button',{class:'add solo',type:'button',text:t('new_cat'),onclick:function(){editCat(null);}}));}
+  if(!q)box.appendChild(h('button',{class:'add solo',type:'button',text:t('new_cat'),onclick:function(){editCat(null);}}));
+  var gone=q||sortMode?[]:allIds().filter(isDel);
+  if(gone.length){var dd=h('details',{class:'cat'},h('summary',null,h('b',{text:t('deleted')}),h('span',{class:'cnt',text:String(gone.length)})));dd.open=!!openCats['*del'];dd.addEventListener('toggle',function(){openCats['*del']=dd.open;});
+   gone.forEach(function(id){var e=eff(id);dd.appendChild(h('div',{class:'row off'},h('img',{class:'th',src:src(e.img),alt:'',loading:'lazy',width:44,height:44}),h('span',{class:'rn'},(e.nr?e.nr+' · ':'')+e.n,h('small',{text:catName(e.cat).de})),btn('sec',t('restore'),function(){undelDish(id);refresh();})));});box.appendChild(dd);}}
  fill();main.appendChild(h('div',{class:'bar2'},sortMode?h('p',{class:'hint sh',text:t('sort_hint')}):s,h('button',{type:'button',class:'sec'+(sortMode?' on':''),text:sortMode?t('done'):t('sort'),onclick:function(){sortMode=!sortMode;query='';refresh();}})));main.appendChild(box);}
 function setPrice(id,pc){var b=base.items[id],o=w.items[id]||{};if(b&&pc===b.p)delete o.p;else o.p=pc;if(Object.keys(o).length)w.items[id]=o;else delete w.items[id];}
 function bulkBox(main){var sc=h('select',null,h('option',{value:'',text:t('bulk_all')})),v=inp('',{placeholder:'5'}),un=h('select',null,h('option',{value:'p',text:'%'}),h('option',{value:'e',text:'€'})),m=h('p',{class:'msg'}),
@@ -405,7 +414,7 @@ function editDish(id,cat){var e=id?eff(id):{n:'',nl:{},d:{de:''},p:0,tags:[],al:
    else if(!dropPhoto&&cur.img){ov.img=cur.img;if(cur.photo)ov.photo=true;}
    if(Object.keys(ov).length)w.items[key]=ov;else delete w.items[key];dlg.close();refresh();}),
   btn('sec',t('cancel'),function(){dlg.close();}),
-  id&&e.isNew?btn('sec danger',t('del'),function(){if(confirm(t('del_q'))){delete w.items[id];dlg.close();refresh();}}):null,
+  id?btn('sec danger',t('del'),function(){if(confirm(e.isNew?t('del_q'):t('del_dish_q',e.n))){delDish(id);dlg.close();refresh();}}):null,
   id&&!e.isNew&&e.changed?btn('sec',t('reset'),function(){delete w.items[id];dlg.close();refresh();}):null]);}
 
 function editGroup(g){var G=g?clone(grp(g)):{n:{de:''},min:0,max:1,items:[]},n=inp(G.n.de||''),tn={},rows=[],m=h('p',{class:'msg'});
